@@ -1,0 +1,1 @@
+quiero que se vea una barra de vida abajo en la derecha , abajo en la izquierda quiero que se vea las armas que llevas y su respectiva municion y una barra de energia

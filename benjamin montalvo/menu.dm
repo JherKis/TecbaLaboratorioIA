@@ -1,0 +1,1 @@
+quiero que el menu tenga una barra de miones que tenja que complir y quiero que eliga un nombre y 

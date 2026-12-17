@@ -1,0 +1,2 @@
+la capacidad de colocar un escudo a los peones y las piezas para su defensa los escudos aguantan un golpe y sepuede colocar un maximo de 4 escudos por pieza y por peon 
+solo se puede colocar escudo hasta tres unidades

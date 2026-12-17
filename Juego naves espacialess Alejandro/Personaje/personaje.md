@@ -1,0 +1,1 @@
+Tu nave sera el personaje, esto dependera de tu rango y la mision al alcanzar el nivel 6 del ejercito podras escoger cualquier nave.

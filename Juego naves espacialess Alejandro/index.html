@@ -1,0 +1,1717 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aegis Starfighter — Demo Phaser 3</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at center, #0c1428 0%, #03050c 100%);
+      overflow: hidden;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: #e2e8f0;
+      user-select: none;
+    }
+    #game-container {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    canvas {
+      box-shadow: 0 0 40px rgba(0, 212, 255, 0.25);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 6px;
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <script>
+    // =========================================================================
+    // DATOS DEL JUEGO: RANGOS DEL EJÉRCITO Y NAVES DESBLOQUEABLES
+    // Basado en Mecanicas/mecanicas.md y Personaje/personaje.md
+    // =========================================================================
+    const RANKS = [
+      { level: 1, name: 'Cadete Espacial',   xpRequired: 0,    color: '#94a3b8' },
+      { level: 2, name: 'Teniente de Flota', xpRequired: 120,  color: '#38bdf8' },
+      { level: 3, name: 'Capitán Táctico',   xpRequired: 280,  color: '#34d399' },
+      { level: 4, name: 'Comandante Aéreo',  xpRequired: 500,  color: '#a78bfa' },
+      { level: 5, name: 'Coronel de Asalto', xpRequired: 800,  color: '#fbbf24' },
+      { level: 6, name: 'General Estelar',   xpRequired: 1200, color: '#f43f5e' }
+    ];
+
+    const SHIPS = [
+      {
+        id: 'ship_1',
+        minRank: 1,
+        name: 'Interceptor VX-1',
+        desc: 'Equilibrada. Cañón láser estándar.',
+        maxHull: 100,
+        speed: 320,
+        fireDelay: 170,
+        bulletCount: 1,
+        bulletDamage: 18,
+        chargeRate: 1.0,
+        color: 0x38bdf8,
+        accent: 0xe0f2fe
+      },
+      {
+        id: 'ship_2',
+        minRank: 2,
+        name: 'Halcón Estelar',
+        desc: 'Alta maniobrabilidad y cadencia rápida.',
+        maxHull: 115,
+        speed: 380,
+        fireDelay: 130,
+        bulletCount: 1,
+        bulletDamage: 20,
+        chargeRate: 1.15,
+        color: 0x22d3ee,
+        accent: 0xa5f3fc
+      },
+      {
+        id: 'ship_3',
+        minRank: 3,
+        name: 'Titán Ligero',
+        desc: 'Blindaje reforzado y carga energética rápida.',
+        maxHull: 150,
+        speed: 310,
+        fireDelay: 165,
+        bulletCount: 2,
+        bulletDamage: 15,
+        chargeRate: 1.35,
+        color: 0x34d399,
+        accent: 0xd1fae5
+      },
+      {
+        id: 'ship_4',
+        minRank: 4,
+        name: 'Espectro Plasma',
+        desc: 'Doble haz frontal + velocidad superior.',
+        maxHull: 145,
+        speed: 400,
+        fireDelay: 125,
+        bulletCount: 2,
+        bulletDamage: 19,
+        chargeRate: 1.4,
+        color: 0xa78bfa,
+        accent: 0xede9fe
+      },
+      {
+        id: 'ship_5',
+        minRank: 5,
+        name: 'Vanguardia X',
+        desc: 'Asalto pesado: triple disparo y gran casco.',
+        maxHull: 185,
+        speed: 350,
+        fireDelay: 140,
+        bulletCount: 3,
+        bulletDamage: 17,
+        chargeRate: 1.55,
+        color: 0xfbbf24,
+        accent: 0xfef3c7
+      },
+      {
+        id: 'ship_6',
+        minRank: 6,
+        name: 'Omega Suprema',
+        desc: 'Nave definitiva de rango 6. Potencia total.',
+        maxHull: 220,
+        speed: 420,
+        fireDelay: 110,
+        bulletCount: 3,
+        bulletDamage: 22,
+        chargeRate: 1.85,
+        color: 0xf43f5e,
+        accent: 0xffe4e6
+      }
+    ];
+
+    const MISSIONS = [
+      {
+        id: 1,
+        name: 'SECTOR KRONOS-IV',
+        subtitle: 'Incursión en Bases Terrestres',
+        skyTop: 0x050816,
+        skyBottom: 0x161b3a,
+        groundColor: 0x2b2440,
+        groundTop: 0x5c4b7d,
+        planetColor: 0x6366f1,
+        worldWidth: 6800,
+        scrollSpeed: 72,
+        bossName: 'ACORAZADO ECLIPSE MK-I',
+        bossHp: 1400
+      },
+      {
+        id: 2,
+        name: 'PLANETA PYROS-IX',
+        subtitle: 'Fortaleza Volcánica del Imperio',
+        skyTop: 0x14060a,
+        skyBottom: 0x381118,
+        groundColor: 0x3b1815,
+        groundTop: 0x992e22,
+        planetColor: 0xf97316,
+        worldWidth: 7600,
+        scrollSpeed: 84,
+        bossName: 'DESTRUCTOR INFERNO-OMEGA',
+        bossHp: 2100
+      },
+      {
+        id: 3,
+        name: 'ÓRBITA DEL PLANETA MADRE',
+        subtitle: 'Asalto Final al Núcleo Enemigo',
+        skyTop: 0x020617,
+        skyBottom: 0x0f2936,
+        groundColor: 0x152836,
+        groundTop: 0x0ea5e9,
+        planetColor: 0x14b8a6,
+        worldWidth: 8400,
+        scrollSpeed: 92,
+        bossName: 'SOBERANO DEL VACÍO',
+        bossHp: 2900
+      }
+    ];
+
+    // =========================================================================
+    // ESTADO GLOBAL PERSISTENTE DE CAMPAÑA
+    // =========================================================================
+    const GameState = {
+      xp: 0,
+      rankLevel: 1,
+      selectedShipIndex: 0,
+      totalKills: 0,
+      muted: false,
+      load() {
+        try {
+          const saved = JSON.parse(localStorage.getItem('aegis_starfighter_save') || 'null');
+          if (saved) {
+            this.xp = saved.xp || 0;
+            this.totalKills = saved.totalKills || 0;
+            this.rankLevel = this.computeRank(this.xp);
+            const idx = saved.selectedShipIndex || 0;
+            this.selectedShipIndex = (this.rankLevel >= 6 || idx < this.rankLevel) ? idx : this.rankLevel - 1;
+          }
+        } catch (_) {}
+      },
+      save() {
+        try {
+          localStorage.setItem('aegis_starfighter_save', JSON.stringify({
+            xp: this.xp,
+            selectedShipIndex: this.selectedShipIndex,
+            totalKills: this.totalKills
+          }));
+        } catch (_) {}
+      },
+      resetProgress() {
+        this.xp = 0;
+        this.rankLevel = 1;
+        this.selectedShipIndex = 0;
+        this.totalKills = 0;
+        this.save();
+      },
+      computeRank(xp) {
+        let lvl = 1;
+        for (const r of RANKS) {
+          if (xp >= r.xpRequired) lvl = r.level;
+        }
+        return lvl;
+      },
+      addXp(amount) {
+        const prevRank = this.rankLevel;
+        this.xp += amount;
+        this.rankLevel = this.computeRank(this.xp);
+        // Al subir de rango (hasta 5) desbloquea automáticamente la nave si usaba la anterior;
+        // al alcanzar nivel 6 puede escoger cualquier nave libremente.
+        if (this.rankLevel > prevRank && this.rankLevel < 6 && this.selectedShipIndex < this.rankLevel - 1) {
+          this.selectedShipIndex = this.rankLevel - 1;
+        }
+        this.save();
+        return this.rankLevel > prevRank;
+      },
+      getRankInfo() {
+        return RANKS[this.rankLevel - 1];
+      },
+      getNextRankInfo() {
+        return this.rankLevel < 6 ? RANKS[this.rankLevel] : null;
+      },
+      getShip() {
+        return SHIPS[this.selectedShipIndex] || SHIPS[0];
+      }
+    };
+    GameState.load();
+
+    // =========================================================================
+    // SINTETIZADOR DE AUDIO WEB (SIN ARCHIVOS EXTERNOS)
+    // =========================================================================
+    const SFX = {
+      ctx: null,
+      ensure() {
+        if (GameState.muted) return null;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      },
+      playTone(freqStart, freqEnd, duration, type = 'square', vol = 0.08) {
+        const ctx = this.ensure();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, now);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(25, freqEnd), now + duration);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+      },
+      shoot() { this.playTone(680, 220, 0.09, 'sawtooth', 0.05); },
+      chargeTick(pct) { this.playTone(220 + pct * 520, 260 + pct * 580, 0.06, 'sine', 0.035); },
+      superShot() {
+        this.playTone(950, 90, 0.36, 'sawtooth', 0.14);
+        this.playTone(420, 110, 0.32, 'triangle', 0.11);
+      },
+      boost() { this.playTone(180, 520, 0.25, 'sawtooth', 0.08); },
+      bomb() {
+        this.playTone(140, 28, 0.65, 'sawtooth', 0.18);
+        this.playTone(280, 40, 0.5, 'square', 0.1);
+      },
+      hit() { this.playTone(240, 70, 0.1, 'square', 0.06); },
+      explosion() { this.playTone(150, 32, 0.28, 'sawtooth', 0.11); },
+      pickup() {
+        this.playTone(520, 880, 0.12, 'sine', 0.08);
+        setTimeout(() => this.playTone(880, 1240, 0.12, 'sine', 0.07), 70);
+      },
+      rankUp() {
+        [523, 659, 784, 1046].forEach((f, i) => {
+          setTimeout(() => this.playTone(f, f * 1.03, 0.16, 'triangle', 0.09), i * 85);
+        });
+      },
+      warning() { this.playTone(440, 330, 0.22, 'sawtooth', 0.09); }
+    };
+
+    // =========================================================================
+    // ESCENA 1: BOOTSCENE (GENERA TEXTURAS PROCEDURALES)
+    // =========================================================================
+    class BootScene extends Phaser.Scene {
+      constructor() { super('BootScene'); }
+
+      create() {
+        this.createShipTextures();
+        this.createEnemyTextures();
+        this.createProjectileAndItemTextures();
+        this.scene.start('MenuScene');
+      }
+
+      createShipTextures() {
+        SHIPS.forEach((ship, index) => {
+          const g = this.make.graphics({ x: 0, y: 0, add: false });
+          const w = 64, h = 42;
+
+          // Propulsor trasero
+          g.fillStyle(0xf97316, 0.9);
+          g.fillTriangle(4, 16, 4, 26, 16, 21);
+
+          // Alas según modelo
+          g.fillStyle(ship.color, 1);
+          if (index === 0 || index === 1) {
+            g.fillTriangle(10, 6, 56, 21, 14, 36);
+            g.fillStyle(ship.accent, 0.9);
+            g.fillTriangle(18, 13, 48, 21, 18, 29);
+          } else if (index === 2 || index === 3) {
+            g.fillRoundedRect(10, 10, 36, 22, 6);
+            g.fillTriangle(14, 2, 46, 14, 18, 14);
+            g.fillTriangle(14, 40, 46, 28, 18, 28);
+            g.fillStyle(ship.accent, 0.9);
+            g.fillTriangle(26, 15, 60, 21, 26, 27);
+          } else {
+            g.fillTriangle(6, 2, 46, 16, 14, 20);
+            g.fillTriangle(6, 40, 46, 26, 14, 22);
+            g.fillStyle(ship.accent, 1);
+            g.fillRoundedRect(16, 13, 38, 16, 5);
+            g.fillTriangle(48, 14, 62, 21, 48, 28);
+          }
+
+          // Cabina del piloto
+          g.fillStyle(0x0f172a, 0.95);
+          g.fillEllipse(34, 21, 16, 8);
+          g.fillStyle(0xbae6fd, 0.85);
+          g.fillEllipse(36, 20, 10, 4);
+
+          g.generateTexture(ship.id, w, h);
+          g.destroy();
+        });
+      }
+
+      createEnemyTextures() {
+        // Caza enemigo
+        let g = this.make.graphics({ add: false });
+        g.fillStyle(0xef4444, 1);
+        g.fillTriangle(52, 6, 6, 20, 52, 34);
+        g.fillStyle(0x991b1b, 1);
+        g.fillRect(22, 14, 24, 12);
+        g.fillStyle(0xfef08a, 0.9);
+        g.fillEllipse(20, 20, 10, 5);
+        g.generateTexture('enemy_fighter', 56, 40);
+        g.destroy();
+
+        // Cañonera pesada
+        g = this.make.graphics({ add: false });
+        g.fillStyle(0xb91c1c, 1);
+        g.fillRoundedRect(10, 8, 56, 36, 8);
+        g.fillStyle(0xf97316, 1);
+        g.fillTriangle(4, 26, 22, 12, 22, 40);
+        g.fillStyle(0xfde047, 0.9);
+        g.fillCircle(28, 26, 7);
+        g.generateTexture('enemy_heavy', 72, 52);
+        g.destroy();
+
+        // Torreta terrestre (Base)
+        g = this.make.graphics({ add: false });
+        g.fillStyle(0x475569, 1);
+        g.fillRect(8, 28, 44, 20);
+        g.fillStyle(0x64748b, 1);
+        g.fillRoundedRect(14, 14, 32, 18, 6);
+        g.fillStyle(0xef4444, 1);
+        g.fillCircle(30, 20, 6);
+        g.fillStyle(0x94a3b8, 1);
+        g.fillRect(6, 12, 16, 6);
+        g.generateTexture('base_turret', 60, 48);
+        g.destroy();
+
+        // Búnker / Reactor terrestre (Base)
+        g = this.make.graphics({ add: false });
+        g.fillStyle(0x334155, 1);
+        g.fillRect(6, 26, 88, 34);
+        g.fillStyle(0x475569, 1);
+        g.fillTriangle(12, 26, 50, 6, 88, 26);
+        g.fillStyle(0xf43f5e, 0.9);
+        g.fillCircle(50, 36, 11);
+        g.fillStyle(0xfda4af, 1);
+        g.fillCircle(50, 36, 5);
+        g.generateTexture('base_bunker', 100, 60);
+        g.destroy();
+
+        // Jefe Final (Nave Super Poderosa)
+        g = this.make.graphics({ add: false });
+        g.fillStyle(0x7f1d1d, 1);
+        g.fillTriangle(14, 90, 175, 14, 175, 166);
+        g.fillStyle(0x991b1b, 1);
+        g.fillRoundedRect(50, 36, 120, 108, 16);
+        g.fillStyle(0x450a0a, 1);
+        g.fillRect(10, 74, 65, 32);
+        g.fillStyle(0xf97316, 1);
+        g.fillCircle(72, 90, 20);
+        g.fillStyle(0xfef08a, 1);
+        g.fillCircle(72, 90, 9);
+        g.fillStyle(0xef4444, 1);
+        g.fillRect(120, 20, 42, 14);
+        g.fillRect(120, 146, 42, 14);
+        g.generateTexture('boss_ship', 190, 180);
+        g.destroy();
+      }
+
+      createProjectileAndItemTextures() {
+        // Láser jugador
+        let g = this.make.graphics({ add: false });
+        g.fillStyle(0x38bdf8, 1);
+        g.fillRoundedRect(0, 2, 22, 6, 3);
+        g.fillStyle(0xffffff, 1);
+        g.fillRoundedRect(6, 3, 14, 4, 2);
+        g.generateTexture('laser_player', 22, 10);
+        g.destroy();
+
+        // Disparo Supercargado
+        g = this.make.graphics({ add: false });
+        g.fillStyle(0x0ea5e9, 0.45);
+        g.fillEllipse(42, 24, 82, 46);
+        g.fillStyle(0x38bdf8, 0.85);
+        g.fillEllipse(44, 24, 64, 30);
+        g.fillStyle(0xffffff, 1);
+        g.fillEllipse(48, 24, 42, 16);
+        g.generateTexture('laser_charged', 86, 48);
+        g.destroy();
+
+        // Bala enemiga
+        g = this.make.graphics({ add: false });
+        g.fillStyle(0xf97316, 1);
+        g.fillCircle(7, 7, 7);
+        g.fillStyle(0xfef08a, 1);
+        g.fillCircle(7, 7, 3.5);
+        g.generateTexture('bullet_enemy', 14, 14);
+        g.destroy();
+
+        // Rayo Boss
+        g = this.make.graphics({ add: false });
+        g.fillStyle(0xef4444, 0.55);
+        g.fillRoundedRect(0, 0, 56, 20, 10);
+        g.fillStyle(0xfef08a, 1);
+        g.fillRoundedRect(4, 5, 48, 10, 5);
+        g.generateTexture('boss_orb', 56, 20);
+        g.destroy();
+
+        // Ítems coleccionables (Objetos de misión)
+        const items = [
+          { key: 'item_bomb', bg: 0xef4444, fg: 0xfef2f2, label: 'B' },
+          { key: 'item_boost', bg: 0xf59e0b, fg: 0xfffbeb, label: 'P' },
+          { key: 'item_repair', bg: 0x10b981, fg: 0xecfdf5, label: '+' },
+          { key: 'item_xp', bg: 0x8b5cf6, fg: 0xf5f3ff, label: '★' }
+        ];
+        items.forEach((it) => {
+          const ig = this.make.graphics({ add: false });
+          ig.fillStyle(it.bg, 1);
+          ig.fillRoundedRect(2, 2, 24, 24, 6);
+          ig.lineStyle(2, it.fg, 0.95);
+          ig.strokeRoundedRect(2, 2, 24, 24, 6);
+          ig.generateTexture(it.key, 28, 28);
+          ig.destroy();
+        });
+
+        // Partícula simple
+        g = this.make.graphics({ add: false });
+        g.fillStyle(0xffffff, 1);
+        g.fillCircle(4, 4, 4);
+        g.generateTexture('particle', 8, 8);
+        g.destroy();
+      }
+    }
+
+    // =========================================================================
+    // ESCENA 2: MENÚ PRINCIPAL + HANGAR DE RANGOS Y NAVES
+    // =========================================================================
+    class MenuScene extends Phaser.Scene {
+      constructor() { super('MenuScene'); }
+
+      create() {
+        const W = 1280, H = 720;
+
+        // Fondo estelar animado
+        this.stars = [];
+        for (let i = 0; i < 110; i++) {
+          const s = this.add.circle(
+            Phaser.Math.Between(0, W),
+            Phaser.Math.Between(0, H),
+            Phaser.Math.FloatBetween(0.8, 2.3),
+            0xffffff,
+            Phaser.Math.FloatBetween(0.25, 0.9)
+          );
+          s.speed = Phaser.Math.FloatBetween(18, 70);
+          this.stars.push(s);
+        }
+
+        // Planeta lejano decorativo
+        this.add.circle(1060, 165, 115, 0x312e81, 0.45);
+        this.add.circle(1040, 155, 95, 0x4f46e5, 0.35);
+
+        // Título
+        this.add.text(640, 58, 'AEGIS STARFIGHTER: GUERRA GALÁCTICA', {
+          fontSize: '38px',
+          fontStyle: 'bold',
+          color: '#38bdf8',
+          stroke: '#020617',
+          strokeThickness: 6
+        }).setOrigin(0.5);
+
+        this.add.text(640, 102, 'Fuerzas Especiales vs. Imperio Destructor — Demo Jugable en Phaser 3', {
+          fontSize: '16px',
+          color: '#cbd5e1'
+        }).setOrigin(0.5);
+
+        // Panel de Rango actual
+        const rank = GameState.getRankInfo();
+        const nextRank = GameState.getNextRankInfo();
+        this.add.rectangle(640, 154, 860, 56, 0x0f172a, 0.85).setStrokeStyle(1.5, 0x38bdf8, 0.5);
+
+        const rankStr = `RANGO ACTUAL: Nv.${rank.level} — ${rank.name.toUpperCase()}   |   XP: ${GameState.xp}` +
+          (nextRank ? ` (Siguiente: ${nextRank.xpRequired} XP)` : ' (¡RANGO MÁXIMO: TODAS LAS NAVES DESBLOQUEADAS!)');
+        this.add.text(640, 154, rankStr, {
+          fontSize: '16px',
+          fontStyle: 'bold',
+          color: rank.color
+        }).setOrigin(0.5);
+
+        // Hangar de Naves (6 tarjetas)
+        this.add.text(640, 206, 'SELECCIONA TU NAVE SEGÚN TU RANGO DEL EJÉRCITO (Al llegar al Nivel 6 puedes elegir cualquiera)', {
+          fontSize: '14px',
+          color: '#94a3b8'
+        }).setOrigin(0.5);
+
+        this.cardBgs = [];
+        const startX = 230, startY = 300, colGap = 410, rowGap = 115;
+
+        SHIPS.forEach((ship, i) => {
+          const col = i % 3;
+          const row = Math.floor(i / 3);
+          const x = startX + col * colGap;
+          const y = startY + row * rowGap;
+
+          const unlocked = GameState.rankLevel >= 6 || GameState.rankLevel >= ship.minRank;
+          const selected = GameState.selectedShipIndex === i;
+
+          const bg = this.add.rectangle(x, y, 380, 96, selected ? 0x1e293b : 0x0f172a, 0.92)
+            .setStrokeStyle(2.5, selected ? 0x38bdf8 : (unlocked ? 0x475569 : 0x1e293b));
+
+          this.add.image(x - 140, y, ship.id).setScale(1.05).setAlpha(unlocked ? 1 : 0.25);
+
+          this.add.text(x - 95, y - 32, `${ship.name} ${unlocked ? '' : '🔒'}`, {
+            fontSize: '16px',
+            fontStyle: 'bold',
+            color: unlocked ? '#f8fafc' : '#64748b'
+          });
+
+          this.add.text(x - 95, y - 10, `Req: Rango Nv.${ship.minRank} | Casco: ${ship.maxHull} | Vel: ${ship.speed}`, {
+            fontSize: '12px',
+            color: unlocked ? '#38bdf8' : '#475569'
+          });
+
+          this.add.text(x - 95, y + 10, ship.desc, {
+            fontSize: '12px',
+            color: unlocked ? '#cbd5e1' : '#475569',
+            wordWrap: { width: 265 }
+          });
+
+          if (unlocked) {
+            bg.setInteractive({ useHandCursor: true });
+            bg.on('pointerdown', () => {
+              GameState.selectedShipIndex = i;
+              GameState.save();
+              SFX.pickup();
+              this.scene.restart();
+            });
+          }
+          this.cardBgs.push(bg);
+        });
+
+        // Controles resumen
+        this.add.rectangle(640, 535, 1020, 82, 0x0f172a, 0.85).setStrokeStyle(1, 0x334155);
+        this.add.text(640, 514, 'CONTROLES: [WASD / Flechas] Moverse en 8 direcciones (Cámara Horizontal)  |  [ESPACIO / Z / Clic] Disparo Rápido', {
+          fontSize: '14px', color: '#e2e8f0'
+        }).setOrigin(0.5);
+        this.add.text(640, 538, '[MANTENER ESPACIO] Disparo Supercargado (¡Te inmoviliza y hace vulnerable mientras cargas!)  |  [SHIFT / X] Super Propulsor', {
+          fontSize: '14px', color: '#fde047'
+        }).setOrigin(0.5);
+        this.add.text(640, 560, '[B / E / Clic Der.] Bomba de Área   |   [P] Pausa   |   [M] Silenciar Audio', {
+          fontSize: '14px', color: '#34d399'
+        }).setOrigin(0.5);
+
+        // Botón Iniciar Misión
+        const playBtn = this.add.rectangle(640, 640, 340, 58, 0x0284c7, 1)
+          .setStrokeStyle(2, 0x7dd3fc)
+          .setInteractive({ useHandCursor: true });
+
+        this.add.text(640, 640, 'DESPEGAR A LA MISIÓN ▶', {
+          fontSize: '21px',
+          fontStyle: 'bold',
+          color: '#ffffff'
+        }).setOrigin(0.5);
+
+        playBtn.on('pointerover', () => playBtn.setFillStyle(0x0ea5e9));
+        playBtn.on('pointerout', () => playBtn.setFillStyle(0x0284c7));
+        playBtn.on('pointerdown', () => {
+          SFX.boost();
+          this.scene.start('GameScene', {
+            missionIndex: 0,
+            lives: 3,
+            bombs: 2,
+            boosts: 2,
+            kills: 0
+          });
+        });
+
+        // Botón pequeño para reiniciar progreso o probar Rango 6
+        const resetBtn = this.add.text(1120, 685, 'Reiniciar Rango', {
+          fontSize: '13px', color: '#94a3b8'
+        }).setOrigin(0.5).setInteractive({ useHandCursor: true });
+        resetBtn.on('pointerdown', () => {
+          GameState.resetProgress();
+          this.scene.restart();
+        });
+
+        // Tecla Enter / Espacio para empezar rápido
+        this.input.keyboard.once('keydown-ENTER', () => {
+          SFX.boost();
+          this.scene.start('GameScene', { missionIndex: 0, lives: 3, bombs: 2, boosts: 2, kills: 0 });
+        });
+      }
+
+      update(_, delta) {
+        const dt = delta / 1000;
+        for (const s of this.stars) {
+          s.x -= s.speed * dt;
+          if (s.x < 0) s.x = 1280;
+        }
+      }
+    }
+
+    // =========================================================================
+    // ESCENA 3: GAMESCENE (JUGABILIDAD COMPLETA HORIZONTAL 2D)
+    // =========================================================================
+    class GameScene extends Phaser.Scene {
+      constructor() { super('GameScene'); }
+
+      init(data) {
+        this.missionIndex = data.missionIndex || 0;
+        this.mission = MISSIONS[this.missionIndex % MISSIONS.length];
+        this.lives = data.lives !== undefined ? data.lives : 3;
+        this.bombs = data.bombs !== undefined ? data.bombs : 2;
+        this.boosts = data.boosts !== undefined ? data.boosts : 2;
+        this.missionKills = data.kills || 0;
+      }
+
+      create() {
+        const W = 1280, H = 720;
+        const WORLD_W = this.mission.worldWidth;
+
+        this.physics.world.setBounds(0, 64, WORLD_W, H - 110);
+        this.cameras.main.setBounds(0, 0, WORLD_W, H);
+
+        // 1. Fondo y entorno planetario horizontal
+        this.createEnvironment(WORLD_W, H);
+
+        // 2. Grupos físicos
+        this.playerBullets = this.physics.add.group();
+        this.chargedBullets = this.physics.add.group();
+        this.enemyBullets = this.physics.add.group();
+        this.enemies = this.physics.add.group();
+        this.groundBases = this.physics.add.staticGroup();
+        this.items = this.physics.add.group();
+
+        // 3. Jugador
+        this.shipConfig = GameState.getShip();
+        this.hull = this.shipConfig.maxHull;
+        this.maxHull = this.shipConfig.maxHull;
+        this.isDead = false;
+        this.invulnerableUntil = 0;
+        this.boostUntil = 0;
+        this.isPaused = false;
+
+        this.player = this.physics.add.sprite(180, 340, this.shipConfig.id);
+        this.player.setDepth(20);
+        this.player.setCollideWorldBounds(true);
+        this.player.body.setSize(46, 26);
+
+        // Halo visual de carga y propulsor
+        this.chargeGlow = this.add.circle(0, 0, 12, 0x38bdf8, 0).setDepth(21);
+        this.chargeRing = this.add.circle(0, 0, 26, 0x0ea5e9, 0).setStrokeStyle(2, 0x7dd3fc, 0).setDepth(21);
+        this.chargeLabel = this.add.text(0, 0, '', {
+          fontSize: '12px', fontStyle: 'bold', color: '#fde047', stroke: '#000', strokeThickness: 3
+        }).setOrigin(0.5).setDepth(25);
+
+        // Estado de disparo y carga
+        this.lastShotAt = 0;
+        this.isCharging = false;
+        this.chargeStartAt = 0;
+        this.lastChargeTick = 0;
+        this.firePointerDown = false;
+
+        // 4. Poblar bases terrestres y oleadas de pilotos enemigos a lo largo del nivel
+        this.populatePlanetBases(WORLD_W, H);
+        this.setupWaveSpawns(WORLD_W);
+
+        // 5. Jefe Final al extremo del nivel
+        this.bossSpawned = false;
+        this.boss = null;
+        this.bossMaxHp = this.mission.bossHp;
+
+        // 6. Colisiones
+        this.setupCollisions();
+
+        // 7. Controles (evita scroll del navegador con Espacio/Flechas)
+        this.cursors = this.input.keyboard.createCursorKeys();
+        this.keys = this.input.keyboard.addKeys({
+          W: Phaser.Input.Keyboard.KeyCodes.W,
+          A: Phaser.Input.Keyboard.KeyCodes.A,
+          S: Phaser.Input.Keyboard.KeyCodes.S,
+          D: Phaser.Input.Keyboard.KeyCodes.D,
+          Z: Phaser.Input.Keyboard.KeyCodes.Z,
+          SPACE: Phaser.Input.Keyboard.KeyCodes.SPACE,
+          SHIFT: Phaser.Input.Keyboard.KeyCodes.SHIFT,
+          X: Phaser.Input.Keyboard.KeyCodes.X,
+          B: Phaser.Input.Keyboard.KeyCodes.B,
+          E: Phaser.Input.Keyboard.KeyCodes.E,
+          P: Phaser.Input.Keyboard.KeyCodes.P,
+          M: Phaser.Input.Keyboard.KeyCodes.M
+        });
+
+        this.input.mouse.disableContextMenu();
+        this.input.on('pointerdown', (pointer) => {
+          if (this.isPaused || this.isDead) return;
+          if (pointer.rightButtonDown()) {
+            this.triggerBomb();
+          } else {
+            this.firePointerDown = true;
+          }
+        });
+        this.input.on('pointerup', (pointer) => {
+          if (!pointer.leftButtonDown()) {
+            this.firePointerDown = false;
+          }
+        });
+
+        this.keys.SHIFT.on('down', () => this.triggerBoost());
+        this.keys.X.on('down', () => this.triggerBoost());
+        this.keys.B.on('down', () => this.triggerBomb());
+        this.keys.E.on('down', () => this.triggerBomb());
+        this.keys.P.on('down', () => this.togglePause());
+        this.keys.M.on('down', () => {
+          GameState.muted = !GameState.muted;
+          this.showBanner(GameState.muted ? 'AUDIO SILENCIADO' : 'AUDIO ACTIVADO', '#94a3b8');
+        });
+
+        // 8. HUD fijo en pantalla (setScrollFactor(0))
+        this.createHUD();
+
+        // Cartel de inicio de misión
+        this.showBanner(`${this.mission.name} — ${this.mission.subtitle}`, '#38bdf8', 2600);
+      }
+
+      createEnvironment(worldW, H) {
+        // Cielo degradado
+        const sky = this.add.graphics().setScrollFactor(0).setDepth(0);
+        sky.fillGradientStyle(this.mission.skyTop, this.mission.skyTop, this.mission.skyBottom, this.mission.skyBottom, 1);
+        sky.fillRect(0, 0, 1280, H);
+
+        // Planeta gigante lejano (paralaje lento)
+        this.add.circle(980, 210, 145, this.mission.planetColor, 0.25).setScrollFactor(0.08).setDepth(1);
+        this.add.circle(940, 195, 115, this.mission.planetColor, 0.22).setScrollFactor(0.08).setDepth(1);
+
+        // Estrellas paralaje
+        for (let i = 0; i < 160; i++) {
+          const factor = Phaser.Math.FloatBetween(0.15, 0.45);
+          this.add.circle(
+            Phaser.Math.Between(0, Math.floor(worldW * 0.6)),
+            Phaser.Math.Between(65, 560),
+            Phaser.Math.FloatBetween(0.8, 2.2),
+            0xffffff,
+            Phaser.Math.FloatBetween(0.25, 0.85)
+          ).setScrollFactor(factor).setDepth(2);
+        }
+
+        // Montañas planetarias de fondo (paralaje medio)
+        const mt = this.add.graphics().setScrollFactor(0.5).setDepth(3);
+        mt.fillStyle(this.mission.groundColor, 0.65);
+        mt.beginPath();
+        mt.moveTo(0, H);
+        for (let x = 0; x <= worldW * 0.6; x += 140) {
+          const peakY = Phaser.Math.Between(490, 585);
+          mt.lineTo(x, peakY);
+        }
+        mt.lineTo(worldW * 0.6, H);
+        mt.closePath();
+        mt.fillPath();
+
+        // Suelo planetario real donde se asientan las bases terrestres
+        const ground = this.add.graphics().setDepth(5);
+        ground.fillStyle(this.mission.groundColor, 1);
+        ground.fillRect(0, 622, worldW, 98);
+        ground.fillStyle(this.mission.groundTop, 1);
+        ground.fillRect(0, 622, worldW, 8);
+
+        // Detalles de placas/luces en la superficie
+        for (let x = 100; x < worldW - 200; x += 260) {
+          ground.fillStyle(0x0f172a, 0.5);
+          ground.fillRect(x, 646, 120, 16);
+          ground.fillStyle(this.mission.groundTop, 0.6);
+          ground.fillRect(x + 12, 651, 36, 4);
+        }
+      }
+
+      populatePlanetBases(worldW, H) {
+        // Bases terrestres enemigas distribuidas en el planeta (desde x=750 hasta antes de la zona del Jefe)
+        const bossZoneStart = worldW - 1400;
+        for (let x = 780; x < bossZoneStart; x += 430) {
+          const isBunker = ((Math.floor(x / 430)) % 2 === 1);
+          const key = isBunker ? 'base_bunker' : 'base_turret';
+          const yPos = isBunker ? 594 : 600;
+
+          const base = this.groundBases.create(x + Phaser.Math.Between(-50, 50), yPos, key);
+          base.setDepth(12);
+          base.refreshBody();
+          base.hp = (isBunker ? 95 : 55) + this.missionIndex * 25;
+          base.maxHp = base.hp;
+          base.isBunker = isBunker;
+          base.xpValue = isBunker ? 55 : 35;
+          base.nextFireAt = 0;
+        }
+      }
+
+      setupWaveSpawns(worldW) {
+        this.waveTriggers = [];
+        const bossZoneStart = worldW - 1350;
+        for (let camX = 320; camX < bossZoneStart; camX += 340) {
+          this.waveTriggers.push({ triggerX: camX, spawned: false });
+        }
+      }
+
+      spawnEnemyWave(camRightX) {
+        const count = Phaser.Math.Between(2, 4) + (this.missionIndex > 0 ? 1 : 0);
+        for (let i = 0; i < count; i++) {
+          const isHeavy = (i === 0 && Phaser.Math.Between(0, 100) < 35 + this.missionIndex * 15);
+          const ex = camRightX + 60 + i * 75;
+          const ey = Phaser.Math.Between(115, 510);
+          const e = this.enemies.create(ex, ey, isHeavy ? 'enemy_heavy' : 'enemy_fighter');
+          e.setDepth(15);
+          e.isHeavy = isHeavy;
+          e.hp = (isHeavy ? 75 : 28) + this.missionIndex * 15;
+          e.maxHp = e.hp;
+          e.xpValue = isHeavy ? 45 : 25;
+          e.baseY = ey;
+          e.phase = Phaser.Math.FloatBetween(0, Math.PI * 2);
+          e.speedX = isHeavy ? -95 : -Phaser.Math.Between(140, 210);
+          e.nextFireAt = this.time.now + Phaser.Math.Between(500, 1500);
+        }
+      }
+
+      setupCollisions() {
+        // Láser normal -> Enemigos
+        this.physics.add.overlap(this.playerBullets, this.enemies, (bullet, enemy) => {
+          const dmg = bullet.damage || 18;
+          bullet.destroy();
+          this.damageEnemy(enemy, dmg);
+        });
+
+        // Láser normal -> Bases terrestres
+        this.physics.add.overlap(this.playerBullets, this.groundBases, (bullet, base) => {
+          const dmg = bullet.damage || 18;
+          bullet.destroy();
+          this.damageBase(base, dmg);
+        });
+
+        // Disparo Supercargado -> Enemigos (atraviesa si tiene energía restante!)
+        this.physics.add.overlap(this.chargedBullets, this.enemies, (beam, enemy) => {
+          if (beam.hitList && beam.hitList.has(enemy)) return;
+          if (!beam.hitList) beam.hitList = new Set();
+          beam.hitList.add(enemy);
+          this.damageEnemy(enemy, beam.damage);
+        });
+
+        // Disparo Supercargado -> Bases terrestres
+        this.physics.add.overlap(this.chargedBullets, this.groundBases, (beam, base) => {
+          if (beam.hitList && beam.hitList.has(base)) return;
+          if (!beam.hitList) beam.hitList = new Set();
+          beam.hitList.add(base);
+          this.damageBase(base, beam.damage);
+        });
+
+        // Balas enemigas -> Jugador
+        this.physics.add.overlap(this.player, this.enemyBullets, (player, bullet) => {
+          bullet.destroy();
+          this.damagePlayer(18 + this.missionIndex * 4);
+        });
+
+        // Choque directo enemigo -> Jugador
+        this.physics.add.overlap(this.player, this.enemies, (player, enemy) => {
+          if (enemy.isBoss) {
+            this.damagePlayer(28);
+          } else {
+            this.damageEnemy(enemy, 999);
+            this.damagePlayer(26);
+          }
+        });
+
+        // Recoger objetos de misión
+        this.physics.add.overlap(this.player, this.items, (player, item) => {
+          this.collectItem(item);
+        });
+      }
+
+      createHUD() {
+        const hudBg = this.add.rectangle(640, 32, 1280, 64, 0x020617, 0.88)
+          .setScrollFactor(0).setDepth(90);
+        this.add.line(0, 64, 0, 0, 1280, 0, 0x38bdf8, 0.45)
+          .setOrigin(0, 0).setScrollFactor(0).setDepth(91);
+
+        // 1. VIDAS (distintas de la vida de la nave)
+        this.hudLives = this.add.text(18, 10, '', {
+          fontSize: '15px', fontStyle: 'bold', color: '#f43f5e'
+        }).setScrollFactor(0).setDepth(95);
+
+        // 2. VIDA DE LA NAVE (Integridad del casco)
+        this.add.text(18, 34, 'NAVE:', {
+          fontSize: '13px', fontStyle: 'bold', color: '#94a3b8'
+        }).setScrollFactor(0).setDepth(95);
+        this.add.rectangle(152, 42, 164, 14, 0x1e293b).setStrokeStyle(1, 0x475569).setScrollFactor(0).setDepth(95);
+        this.hudHullBar = this.add.rectangle(72, 42, 160, 10, 0x10b981).setOrigin(0, 0.5).setScrollFactor(0).setDepth(96);
+        this.hudHullText = this.add.text(244, 34, '', {
+          fontSize: '13px', fontStyle: 'bold', color: '#e2e8f0'
+        }).setScrollFactor(0).setDepth(95);
+
+        // 3. OBJETOS (Bombas y Super Propulsor)
+        this.hudItems = this.add.text(350, 12, '', {
+          fontSize: '14px', fontStyle: 'bold', color: '#fbbf24'
+        }).setScrollFactor(0).setDepth(95);
+        this.hudBoostBar = this.add.text(350, 36, '', {
+          fontSize: '13px', color: '#38bdf8'
+        }).setScrollFactor(0).setDepth(95);
+
+        // 4. NAVES DERROTADAS
+        this.hudKills = this.add.text(645, 12, '', {
+          fontSize: '15px', fontStyle: 'bold', color: '#e2e8f0'
+        }).setScrollFactor(0).setDepth(95);
+        this.hudProgress = this.add.text(645, 36, '', {
+          fontSize: '13px', color: '#94a3b8'
+        }).setScrollFactor(0).setDepth(95);
+
+        // 5. RANGO DEL EJÉRCITO + BARRA XP
+        this.hudRank = this.add.text(900, 10, '', {
+          fontSize: '14px', fontStyle: 'bold', color: '#38bdf8'
+        }).setScrollFactor(0).setDepth(95);
+        this.add.rectangle(1080, 42, 340, 10, 0x1e293b).setStrokeStyle(1, 0x334155).setScrollFactor(0).setDepth(95);
+        this.hudXpBar = this.add.rectangle(911, 42, 0, 6, 0x8b5cf6).setOrigin(0, 0.5).setScrollFactor(0).setDepth(96);
+
+        // Barra del Jefe (oculta hasta que aparezca)
+        this.bossHudGroup = this.add.group();
+        const bBg = this.add.rectangle(640, 92, 520, 24, 0x0f172a, 0.9).setStrokeStyle(1.5, 0xef4444).setScrollFactor(0).setDepth(95);
+        this.bossHpBar = this.add.rectangle(384, 92, 512, 14, 0xef4444).setOrigin(0, 0.5).setScrollFactor(0).setDepth(96);
+        this.bossHpLabel = this.add.text(640, 74, '', {
+          fontSize: '13px', fontStyle: 'bold', color: '#fca5a5', stroke: '#000', strokeThickness: 3
+        }).setOrigin(0.5).setScrollFactor(0).setDepth(96);
+        this.bossHudGroup.addMultiple([bBg, this.bossHpBar, this.bossHpLabel]);
+        this.bossHudGroup.setVisible(false);
+
+        // Overlay de Pausa / Hangar rápido
+        this.pauseText = this.add.text(640, 360, '', {
+          fontSize: '26px', fontStyle: 'bold', color: '#f8fafc', align: 'center',
+          backgroundColor: '#020617dd', padding: { x: 28, y: 20 }
+        }).setOrigin(0.5).setScrollFactor(0).setDepth(120).setVisible(false);
+
+        this.updateHUD();
+      }
+
+      updateHUD() {
+        const hearts = '♥'.repeat(Math.max(0, this.lives)) + '♡'.repeat(Math.max(0, 3 - this.lives));
+        this.hudLives.setText(`VIDAS: ${hearts} (${this.lives})`);
+
+        const hullPct = Phaser.Math.Clamp(this.hull / this.maxHull, 0, 1);
+        this.hudHullBar.width = 160 * hullPct;
+        this.hudHullBar.setFillStyle(hullPct > 0.5 ? 0x10b981 : (hullPct > 0.25 ? 0xf59e0b : 0xef4444));
+        this.hudHullText.setText(`${Math.max(0, Math.ceil(this.hull))}/${this.maxHull}`);
+
+        this.hudItems.setText(`OBJETOS ▶ [B] Bombas: ${this.bombs}   |   [SHIFT] Propulsores: ${this.boosts}`);
+
+        const boostLeft = Math.max(0, (this.boostUntil - this.time.now) / 1000);
+        if (boostLeft > 0) {
+          this.hudBoostBar.setText(`SUPER PROPULSOR ACTIVO: ${boostLeft.toFixed(1)}s`);
+          this.hudBoostBar.setColor('#fde047');
+        } else if (this.isCharging) {
+          this.hudBoostBar.setText('⚠ CARGANDO DISPARO — INMÓVIL Y VULNERABLE');
+          this.hudBoostBar.setColor('#f43f5e');
+        } else {
+          this.hudBoostBar.setText(`Nave: ${this.shipConfig.name}`);
+          this.hudBoostBar.setColor('#38bdf8');
+        }
+
+        this.hudKills.setText(`NAVES DERROTADAS: ${this.missionKills}`);
+
+        const bossZoneStart = this.mission.worldWidth - 1350;
+        const pct = Phaser.Math.Clamp(Math.round((this.cameras.main.scrollX / bossZoneStart) * 100), 0, 100);
+        this.hudProgress.setText(this.bossSpawned ? '¡COMBATE CONTRA EL JEFE!' : `Avance Sector: ${pct}%`);
+
+        const rank = GameState.getRankInfo();
+        const next = GameState.getNextRankInfo();
+        this.hudRank.setText(`RANGO Nv.${rank.level}: ${rank.name}`);
+        this.hudRank.setColor(rank.color);
+
+        if (next) {
+          const prevXp = rank.xpRequired;
+          const span = next.xpRequired - prevXp;
+          const progress = Phaser.Math.Clamp((GameState.xp - prevXp) / span, 0, 1);
+          this.hudXpBar.width = 338 * progress;
+        } else {
+          this.hudXpBar.width = 338;
+        }
+
+        if (this.boss && this.boss.active) {
+          this.bossHudGroup.setVisible(true);
+          this.bossHpLabel.setText(`${this.mission.bossName} (${Math.max(0, Math.ceil(this.boss.hp))}/${this.bossMaxHp})`);
+          this.bossHpBar.width = 512 * Phaser.Math.Clamp(this.boss.hp / this.bossMaxHp, 0, 1);
+        }
+      }
+
+      update(time, delta) {
+        if (this.isPaused) return;
+        const dt = delta / 1000;
+        const cam = this.cameras.main;
+        const bossStopX = this.mission.worldWidth - 1280;
+
+        // 1. Desplazamiento horizontal de la cámara hacia adelante
+        if (!this.bossSpawned) {
+          cam.scrollX = Math.min(bossStopX, cam.scrollX + this.mission.scrollSpeed * dt);
+
+          // Activar oleadas de enemigos según avance de cámara
+          const camRight = cam.scrollX + 1280;
+          for (const trig of this.waveTriggers) {
+            if (!trig.spawned && cam.scrollX >= trig.triggerX) {
+              trig.spawned = true;
+              this.spawnEnemyWave(camRight);
+            }
+          }
+
+          if (cam.scrollX >= bossStopX - 40) {
+            this.spawnBoss();
+          }
+        }
+
+        // 2. Movimiento y disparo del jugador
+        if (!this.isDead) {
+          this.handlePlayerInput(time, dt, cam);
+        }
+
+        // 3. Actualizar enemigos y bases terrestres
+        this.updateEnemies(time, dt, cam);
+        this.updateBases(time, cam);
+        this.cleanupOffscreen(cam);
+        this.updateHUD();
+      }
+
+      handlePlayerInput(time, dt, cam) {
+        const fireHeld = this.keys.SPACE.isDown || this.keys.Z.isDown || this.firePointerDown;
+
+        // Lógica de disparo normal vs Disparo Supercargado
+        if (fireHeld) {
+          if (!this.isCharging && this.chargeStartAt === 0) {
+            this.chargeStartAt = time;
+            // Disparo inicial instantáneo si pasó el cooldown
+            if (time - this.lastShotAt >= this.shipConfig.fireDelay) {
+              this.fireStandardShot(time);
+            }
+          } else if (time - this.chargeStartAt >= 200) {
+            // Entra en modo carga: ¡LA NAVE QUEDA INMOVILIZADA Y VULNERABLE!
+            this.isCharging = true;
+            if (time - this.lastChargeTick > 120) {
+              this.lastChargeTick = time;
+              const elapsed = (time - this.chargeStartAt - 200) / 1000;
+              const pct = Math.min(1, elapsed / 1.8);
+              SFX.chargeTick(pct);
+            }
+          }
+        } else {
+          if (this.isCharging) {
+            const chargeDuration = Math.max(0.2, (time - this.chargeStartAt - 200) / 1000);
+            this.fireChargedShot(chargeDuration);
+          }
+          this.isCharging = false;
+          this.chargeStartAt = 0;
+        }
+
+        // Movimiento 8 direcciones (Bloqueado si está cargando disparo!)
+        if (this.isCharging) {
+          this.player.setVelocity(0, 0);
+          // Mantener dentro de la cámara mientras avanza el scroll
+          this.player.x = Phaser.Math.Clamp(this.player.x, cam.scrollX + 42, cam.scrollX + 1230);
+
+          const chargeSec = (time - this.chargeStartAt - 200) / 1000;
+          const powerPct = Math.min(200, Math.round(chargeSec * 100 * this.shipConfig.chargeRate));
+          this.chargeGlow.setPosition(this.player.x + 34, this.player.y);
+          this.chargeGlow.setRadius(10 + Math.min(24, chargeSec * 14));
+          this.chargeGlow.setFillStyle(powerPct >= 150 ? 0xfde047 : 0x38bdf8, 0.75);
+
+          this.chargeRing.setPosition(this.player.x, this.player.y);
+          this.chargeRing.setStrokeStyle(2, 0xf43f5e, 0.8);
+          this.chargeRing.setRadius(32 - (Math.sin(time * 0.02) * 4));
+
+          this.chargeLabel.setPosition(this.player.x, this.player.y - 38);
+          this.chargeLabel.setText(`CARGANDO ${powerPct}% (INMÓVIL)`);
+        } else {
+          this.chargeGlow.setAlpha(0);
+          this.chargeRing.setStrokeStyle(2, 0x38bdf8, 0);
+          this.chargeLabel.setText('');
+
+          let vx = 0, vy = 0;
+          if (this.cursors.left.isDown || this.keys.A.isDown) vx -= 1;
+          if (this.cursors.right.isDown || this.keys.D.isDown) vx += 1;
+          if (this.cursors.up.isDown || this.keys.W.isDown) vy -= 1;
+          if (this.cursors.down.isDown || this.keys.S.isDown) vy += 1;
+
+          // Normalizar vector diagonal para velocidad uniforme en 8 direcciones
+          if (vx !== 0 && vy !== 0) {
+            vx *= Math.SQRT1_2;
+            vy *= Math.SQRT1_2;
+          }
+
+          const boostMult = (time < this.boostUntil) ? 2.15 : 1.0;
+          const spd = this.shipConfig.speed * boostMult;
+
+          // Compensar levemente el avance de cámara para que moverse atrás/adelante se sienta preciso
+          const camScrollVel = this.bossSpawned ? 0 : this.mission.scrollSpeed;
+          this.player.setVelocity(vx * spd + camScrollVel * 0.55, vy * spd);
+
+          // Límites dentro del viewport actual de la cámara horizontal
+          this.player.x = Phaser.Math.Clamp(this.player.x, cam.scrollX + 42, cam.scrollX + 1235);
+          this.player.y = Phaser.Math.Clamp(this.player.y, 88, 598);
+
+          // Estela de Super Propulsor
+          if (time < this.boostUntil && Phaser.Math.Between(0, 100) < 65) {
+            const p = this.add.circle(this.player.x - 28, this.player.y + Phaser.Math.Between(-5, 5), 5, 0xfbbf24, 0.85).setDepth(18);
+            this.tweens.add({ targets: p, alpha: 0, scale: 0.2, x: p.x - 36, duration: 220, onComplete: () => p.destroy() });
+          }
+        }
+
+        // Parpadeo de invulnerabilidad
+        if (time < this.invulnerableUntil) {
+          this.player.setAlpha(Math.floor(time / 80) % 2 === 0 ? 0.35 : 1);
+        } else {
+          this.player.setAlpha(1);
+        }
+      }
+
+      fireStandardShot(time) {
+        this.lastShotAt = time;
+        SFX.shoot();
+        const count = this.shipConfig.bulletCount;
+        const offsets = count === 1 ? [0] : (count === 2 ? [-9, 9] : [-13, 0, 13]);
+
+        offsets.forEach((oy, idx) => {
+          const b = this.playerBullets.create(this.player.x + 30, this.player.y + oy, 'laser_player');
+          b.setDepth(16);
+          b.damage = this.shipConfig.bulletDamage;
+          const vy = (count === 3 && idx !== 1) ? (idx === 0 ? -55 : 55) : 0;
+          b.setVelocity(880, vy);
+        });
+      }
+
+      fireChargedShot(chargeSeconds) {
+        // El daño y tamaño aumentan directamente según el tiempo mantenido cargado (Fisicas/fisicas.md)
+        const clampedSec = Phaser.Math.Clamp(chargeSeconds, 0.2, 2.5);
+        const dmg = Math.round((45 + clampedSec * 95) * this.shipConfig.chargeRate);
+        const scale = Phaser.Math.Clamp(0.85 + clampedSec * 0.65, 0.85, 2.3);
+
+        SFX.superShot();
+        this.cameras.main.shake(120, 0.004);
+
+        const beam = this.chargedBullets.create(this.player.x + 48, this.player.y, 'laser_charged');
+        beam.setDepth(19);
+        beam.setScale(scale);
+        beam.damage = dmg;
+        beam.setVelocity(1020, 0);
+        beam.hitList = new Set();
+
+        // Retroceso leve al disparar el cañón cargado
+        this.player.x = Math.max(this.cameras.main.scrollX + 42, this.player.x - 14);
+      }
+
+      triggerBoost() {
+        if (this.isPaused || this.isDead) return;
+        if (this.time.now < this.boostUntil) return;
+        if (this.boosts <= 0) {
+          this.showBanner('¡SIN CARGAS DE SUPER PROPULSOR!', '#f97316', 1100);
+          return;
+        }
+        this.boosts -= 1;
+        this.boostUntil = this.time.now + 2100;
+        this.invulnerableUntil = Math.max(this.invulnerableUntil, this.time.now + 600);
+        SFX.boost();
+      }
+
+      triggerBomb() {
+        if (this.isPaused || this.isDead) return;
+        if (this.bombs <= 0) {
+          this.showBanner('¡SIN BOMBAS DISPONIBLES!', '#f97316', 1100);
+          return;
+        }
+        this.bombs -= 1;
+        SFX.bomb();
+        this.cameras.main.shake(320, 0.012);
+
+        // Onda expansiva visual
+        const ring = this.add.circle(this.player.x, this.player.y, 20, 0xfef08a, 0.35)
+          .setStrokeStyle(6, 0xef4444, 0.95).setDepth(50);
+        this.tweens.add({
+          targets: ring,
+          radius: 750,
+          alpha: 0,
+          duration: 550,
+          onComplete: () => ring.destroy()
+        });
+
+        // Destruir proyectiles enemigos visibles
+        this.enemyBullets.getChildren().slice().forEach((b) => b.destroy());
+
+        const cam = this.cameras.main;
+        const minX = cam.scrollX - 40, maxX = cam.scrollX + 1320;
+
+        // Dañar fuertemente enemigos y bases visibles
+        this.enemies.getChildren().slice().forEach((e) => {
+          if (e.active && e.x >= minX && e.x <= maxX) {
+            this.damageEnemy(e, e.isBoss ? 220 : 180);
+          }
+        });
+        this.groundBases.getChildren().slice().forEach((base) => {
+          if (base.active && base.x >= minX && base.x <= maxX) {
+            this.damageBase(base, 150);
+          }
+        });
+      }
+
+      updateEnemies(time, dt, cam) {
+        const camRight = cam.scrollX + 1280;
+
+        this.enemies.getChildren().forEach((e) => {
+          if (!e.active) return;
+
+          if (e.isBoss) {
+            this.updateBoss(e, time, dt, cam);
+            return;
+          }
+
+          // Movimiento horizontal + patrón sinusoidal de pilotos enemigos
+          if (e.x < camRight + 120) {
+            e.setVelocityX(e.speedX);
+            const targetY = e.baseY + Math.sin(time * 0.003 + e.phase) * (e.isHeavy ? 45 : 85);
+            e.setVelocityY((targetY - e.y) * 3.2);
+          }
+
+          // Disparo hacia la izquierda / apuntando al jugador
+          if (time >= e.nextFireAt && e.x < camRight - 20 && e.x > cam.scrollX + 80) {
+            e.nextFireAt = time + (e.isHeavy ? 1350 : 1650) - Math.min(400, this.missionIndex * 160);
+            if (e.isHeavy) {
+              [-140, 0, 140].forEach((vy) => this.spawnEnemyBullet(e.x - 28, e.y, -340, vy));
+            } else {
+              const angle = Phaser.Math.Angle.Between(e.x, e.y, this.player.x, this.player.y);
+              this.spawnEnemyBullet(e.x - 20, e.y, Math.cos(angle) * 350, Math.sin(angle) * 350);
+            }
+          }
+        });
+      }
+
+      updateBases(time, cam) {
+        const camLeft = cam.scrollX - 40;
+        const camRight = cam.scrollX + 1260;
+
+        this.groundBases.getChildren().forEach((base) => {
+          if (!base.active) return;
+          if (base.x > camLeft && base.x < camRight && time >= base.nextFireAt) {
+            base.nextFireAt = time + (base.isBunker ? 2200 : 1750);
+            if (!this.isDead) {
+              const angle = Phaser.Math.Angle.Between(base.x, base.y - 16, this.player.x, this.player.y);
+              this.spawnEnemyBullet(base.x, base.y - 18, Math.cos(angle) * 290, Math.sin(angle) * 290);
+              if (base.isBunker) {
+                this.spawnEnemyBullet(base.x, base.y - 18, -110, -270);
+                this.spawnEnemyBullet(base.x, base.y - 18, 110, -270);
+              }
+            }
+          }
+        });
+      }
+
+      spawnBoss() {
+        this.bossSpawned = true;
+        SFX.warning();
+        this.showBanner(`⚠ ALERTA MÁXIMA: ${this.mission.bossName} SE APROXIMA`, '#ef4444', 3200);
+
+        const cam = this.cameras.main;
+        const boss = this.enemies.create(cam.scrollX + 1390, 340, 'boss_ship');
+        boss.setDepth(18);
+        boss.isBoss = true;
+        boss.hp = this.bossMaxHp;
+        boss.xpValue = 350;
+        boss.body.setSize(150, 145);
+        boss.entered = false;
+        boss.nextAttackAt = this.time.now + 1800;
+        boss.nextDroneAt = this.time.now + 4500;
+        this.boss = boss;
+      }
+
+      updateBoss(boss, time, dt, cam) {
+        const targetX = cam.scrollX + 1070;
+        if (!boss.entered) {
+          boss.setVelocityX(-160);
+          if (boss.x <= targetX) {
+            boss.entered = true;
+            boss.setVelocityX(0);
+          }
+          return;
+        }
+
+        // Patrulla vertical agresiva
+        boss.x = targetX;
+        const desiredY = 330 + Math.sin(time * 0.0018) * 185;
+        boss.setVelocityY((desiredY - boss.y) * 3.5);
+
+        // Patrones de ataque del Jefe
+        if (time >= boss.nextAttackAt) {
+          boss.nextAttackAt = time + 1250 - this.missionIndex * 140;
+          const phase2 = boss.hp < this.bossMaxHp * 0.5;
+
+          // Ráfaga de orbes pesados
+          const angles = phase2 ? [-0.36, -0.18, 0, 0.18, 0.36] : [-0.24, 0, 0.24];
+          const baseAngle = Phaser.Math.Angle.Between(boss.x - 60, boss.y, this.player.x, this.player.y);
+          angles.forEach((off) => {
+            const b = this.enemyBullets.create(boss.x - 75, boss.y, 'boss_orb');
+            b.setDepth(17);
+            const a = baseAngle + off;
+            const spd = phase2 ? 410 : 340;
+            b.setVelocity(Math.cos(a) * spd, Math.sin(a) * spd);
+          });
+        }
+
+        // Refuerzos de pilotos enemigos durante el combate del jefe
+        if (time >= boss.nextDroneAt) {
+          boss.nextDroneAt = time + 5200;
+          const d = this.enemies.create(cam.scrollX + 1290, Phaser.Math.Between(120, 520), 'enemy_fighter');
+          d.setDepth(15);
+          d.hp = 26;
+          d.xpValue = 20;
+          d.baseY = d.y;
+          d.phase = 0;
+          d.speedX = -190;
+          d.nextFireAt = time + 900;
+        }
+      }
+
+      spawnEnemyBullet(x, y, vx, vy) {
+        const b = this.enemyBullets.create(x, y, 'bullet_enemy');
+        b.setDepth(16);
+        b.setVelocity(vx, vy);
+      }
+
+      damageEnemy(enemy, dmg) {
+        if (!enemy || !enemy.active) return;
+        enemy.hp -= dmg;
+        enemy.setTintFill(0xffffff);
+        this.time.delayedCall(65, () => { if (enemy.active) enemy.clearTint(); });
+
+        if (enemy.hp <= 0) {
+          this.spawnExplosion(enemy.x, enemy.y, enemy.isBoss ? 2.8 : 1.0);
+          SFX.explosion();
+
+          const wasBoss = enemy.isBoss;
+          const xp = enemy.xpValue || 25;
+          const ex = enemy.x, ey = enemy.y;
+          enemy.destroy();
+
+          this.missionKills += 1;
+          GameState.totalKills += 1;
+          const rankedUp = GameState.addXp(xp);
+          if (rankedUp) this.onRankUp();
+
+          if (wasBoss) {
+            this.onMissionComplete();
+          } else if (Phaser.Math.Between(1, 100) <= 38) {
+            this.dropItem(ex, ey);
+          }
+        }
+      }
+
+      damageBase(base, dmg) {
+        if (!base || !base.active) return;
+        base.hp -= dmg;
+        base.setTintFill(0xffffff);
+        this.time.delayedCall(65, () => { if (base.active) base.clearTint(); });
+
+        if (base.hp <= 0) {
+          this.spawnExplosion(base.x, base.y, 1.45);
+          SFX.explosion();
+          const bx = base.x, by = base.y - 20;
+          const xp = base.xpValue || 40;
+          base.destroy();
+
+          this.missionKills += 1;
+          GameState.totalKills += 1;
+          const rankedUp = GameState.addXp(xp);
+          if (rankedUp) this.onRankUp();
+
+          // Las bases terrestres siempre sueltan objetos útiles!
+          this.dropItem(bx, by);
+        }
+      }
+
+      damagePlayer(dmg) {
+        if (this.isDead || this.time.now < this.invulnerableUntil) return;
+
+        // Si está cargando disparo, el daño recibido es mayor ("mientras lo cargues seras vulnerable")
+        const actualDmg = this.isCharging ? Math.round(dmg * 1.45) : dmg;
+        this.hull -= actualDmg;
+        SFX.hit();
+        this.cameras.main.shake(140, 0.007);
+
+        this.invulnerableUntil = this.time.now + 750;
+
+        if (this.hull <= 0) {
+          this.hull = 0;
+          this.lives -= 1;
+          this.isCharging = false;
+          this.chargeStartAt = 0;
+          this.spawnExplosion(this.player.x, this.player.y, 1.5);
+          SFX.explosion();
+
+          if (this.lives > 0) {
+            this.isDead = true;
+            this.player.setVisible(false);
+            this.player.setVelocity(0, 0);
+            this.showBanner(`¡NAVE DESTRUIDA! VIDAS RESTANTES: ${this.lives}`, '#f43f5e', 1600);
+
+            this.time.delayedCall(1200, () => {
+              this.isDead = false;
+              this.hull = this.maxHull;
+              this.player.setVisible(true);
+              this.player.setPosition(this.cameras.main.scrollX + 180, 340);
+              this.invulnerableUntil = this.time.now + 2200;
+            });
+          } else {
+            this.isDead = true;
+            this.player.setVisible(false);
+            this.time.delayedCall(1100, () => {
+              this.scene.start('EndScene', {
+                victory: false,
+                missionName: this.mission.name,
+                kills: this.missionKills
+              });
+            });
+          }
+        }
+      }
+
+      dropItem(x, y) {
+        const roll = Phaser.Math.Between(1, 100);
+        let type, key;
+        if (roll <= 28) { type = 'bomb'; key = 'item_bomb'; }
+        else if (roll <= 56) { type = 'boost'; key = 'item_boost'; }
+        else if (roll <= 82) { type = 'repair'; key = 'item_repair'; }
+        else { type = 'xp'; key = 'item_xp'; }
+
+        const item = this.items.create(x, y, key);
+        item.setDepth(16);
+        item.itemType = type;
+        item.setVelocity(-45, Phaser.Math.Between(-30, 30));
+
+        this.tweens.add({
+          targets: item,
+          scale: 1.18,
+          duration: 380,
+          yoyo: true,
+          repeat: -1
+        });
+      }
+
+      collectItem(item) {
+        const t = item.itemType;
+        item.destroy();
+        SFX.pickup();
+
+        if (t === 'bomb') {
+          this.bombs += 1;
+          this.showBanner('+1 BOMBA RECOGIDA', '#ef4444', 1100);
+        } else if (t === 'boost') {
+          this.boosts += 1;
+          this.showBanner('+1 SUPER PROPULSOR', '#f59e0b', 1100);
+        } else if (t === 'repair') {
+          this.hull = Math.min(this.maxHull, this.hull + 38);
+          this.showBanner('+38 INTEGRIDAD DE NAVE', '#10b981', 1100);
+        } else if (t === 'xp') {
+          const rankedUp = GameState.addXp(55);
+          this.showBanner('+55 XP DE RANGO', '#a78bfa', 1100);
+          if (rankedUp) this.onRankUp();
+        }
+      }
+
+      onRankUp() {
+        SFX.rankUp();
+        const rank = GameState.getRankInfo();
+        // Actualizar nave al nuevo modelo desbloqueado manteniendo proporción de casco
+        const pct = this.hull / this.maxHull;
+        this.shipConfig = GameState.getShip();
+        this.maxHull = this.shipConfig.maxHull;
+        this.hull = Math.max(25, Math.round(this.maxHull * pct));
+        this.player.setTexture(this.shipConfig.id);
+
+        const extra = rank.level === 6
+          ? ' — ¡NIVEL 6! YA PUEDES ESCOGER CUALQUIER NAVE EN EL HANGAR'
+          : ` — NUEVA NAVE: ${this.shipConfig.name}`;
+        this.showBanner(`★ ASCENSO: ${rank.name.toUpperCase()}${extra}`, rank.color, 3000);
+      }
+
+      onMissionComplete() {
+        this.enemyBullets.clear(true, true);
+        this.showBanner(`¡${this.mission.name} LIBERADO!`, '#34d399', 2600);
+
+        this.time.delayedCall(2500, () => {
+          if (this.missionIndex + 1 < MISSIONS.length) {
+            this.scene.start('GameScene', {
+              missionIndex: this.missionIndex + 1,
+              lives: this.lives,
+              bombs: this.bombs + 1,
+              boosts: this.boosts + 1,
+              kills: this.missionKills
+            });
+          } else {
+            this.scene.start('EndScene', {
+              victory: true,
+              missionName: 'CAMPAÑA COMPLETADA',
+              kills: this.missionKills
+            });
+          }
+        });
+      }
+
+      spawnExplosion(x, y, scale = 1) {
+        const flash = this.add.circle(x, y, 22 * scale, 0xfef08a, 0.95).setDepth(30);
+        this.tweens.add({
+          targets: flash,
+          scale: 2.2,
+          alpha: 0,
+          duration: 280,
+          onComplete: () => flash.destroy()
+        });
+
+        for (let i = 0; i < 8; i++) {
+          const p = this.add.circle(x, y, 4 * scale, i % 2 === 0 ? 0xf97316 : 0xef4444, 0.9).setDepth(29);
+          const angle = (Math.PI * 2 / 8) * i + Phaser.Math.FloatBetween(-0.2, 0.2);
+          const dist = Phaser.Math.Between(25, 65) * scale;
+          this.tweens.add({
+            targets: p,
+            x: x + Math.cos(angle) * dist,
+            y: y + Math.sin(angle) * dist,
+            alpha: 0,
+            duration: 340,
+            onComplete: () => p.destroy()
+          });
+        }
+      }
+
+      showBanner(msg, color = '#38bdf8', duration = 1800) {
+        if (this.activeBanner) this.activeBanner.destroy();
+        this.activeBanner = this.add.text(640, 134, msg, {
+          fontSize: '20px',
+          fontStyle: 'bold',
+          color,
+          backgroundColor: '#020617cc',
+          padding: { x: 18, y: 8 },
+          stroke: '#000000',
+          strokeThickness: 3
+        }).setOrigin(0.5).setScrollFactor(0).setDepth(110);
+
+        this.time.delayedCall(duration, () => {
+          if (this.activeBanner && this.activeBanner.text === msg) {
+            this.activeBanner.destroy();
+            this.activeBanner = null;
+          }
+        });
+      }
+
+      togglePause() {
+        this.isPaused = !this.isPaused;
+        if (this.isPaused) {
+          this.physics.pause();
+          this.pauseText.setText('JUEGO EN PAUSA\n\n[P] Continuar\n[ESC] Volver al Hangar / Menú').setVisible(true);
+          this.input.keyboard.once('keydown-ESC', () => {
+            if (this.isPaused) this.scene.start('MenuScene');
+          });
+        } else {
+          this.physics.resume();
+          this.pauseText.setVisible(false);
+        }
+      }
+
+      cleanupOffscreen(cam) {
+        const left = cam.scrollX - 180;
+        const right = cam.scrollX + 1480;
+
+        [this.playerBullets, this.chargedBullets, this.enemyBullets].forEach((grp) => {
+          grp.getChildren().forEach((b) => {
+            if (b.x < left || b.x > right || b.y < 40 || b.y > 740) b.destroy();
+          });
+        });
+
+        this.enemies.getChildren().forEach((e) => {
+          if (!e.isBoss && e.x < left) e.destroy();
+        });
+        this.items.getChildren().forEach((i) => {
+          if (i.x < left) i.destroy();
+        });
+      }
+    }
+
+    // =========================================================================
+    // ESCENA 4: FIN DE MISIÓN / DERROTA / VICTORIA
+    // =========================================================================
+    class EndScene extends Phaser.Scene {
+      constructor() { super('EndScene'); }
+
+      init(data) {
+        this.victory = data.victory;
+        this.missionName = data.missionName;
+        this.kills = data.kills || 0;
+      }
+
+      create() {
+        const rank = GameState.getRankInfo();
+        this.add.rectangle(640, 360, 1280, 720, 0x050814);
+
+        this.add.text(640, 150, this.victory ? '¡UNIVERSO SALVADO — VICTORIA TOTAL!' : 'NAVE SIN VIDAS — MISIÓN FALLIDA', {
+          fontSize: '40px',
+          fontStyle: 'bold',
+          color: this.victory ? '#34d399' : '#f43f5e'
+        }).setOrigin(0.5);
+
+        this.add.text(640, 220, `Sector: ${this.missionName}`, {
+          fontSize: '20px', color: '#cbd5e1'
+        }).setOrigin(0.5);
+
+        this.add.rectangle(640, 345, 580, 170, 0x0f172a, 0.9).setStrokeStyle(2, 0x38bdf8, 0.5);
+        this.add.text(640, 300, `Naves y Bases Derrotadas en Misión: ${this.kills}`, {
+          fontSize: '20px', color: '#f8fafc'
+        }).setOrigin(0.5);
+        this.add.text(640, 342, `Rango del Ejército: Nv.${rank.level} — ${rank.name}`, {
+          fontSize: '20px', fontStyle: 'bold', color: rank.color
+        }).setOrigin(0.5);
+        this.add.text(640, 384, `XP Total Acumulada: ${GameState.xp}   |   Derrotadas Históricas: ${GameState.totalKills}`, {
+          fontSize: '16px', color: '#94a3b8'
+        }).setOrigin(0.5);
+
+        const retryBtn = this.add.rectangle(470, 505, 280, 56, 0x0284c7).setStrokeStyle(2, 0x7dd3fc).setInteractive({ useHandCursor: true });
+        this.add.text(470, 505, 'REINTENTAR MISIÓN', { fontSize: '18px', fontStyle: 'bold', color: '#fff' }).setOrigin(0.5);
+        retryBtn.on('pointerdown', () => {
+          this.scene.start('GameScene', { missionIndex: 0, lives: 3, bombs: 2, boosts: 2, kills: 0 });
+        });
+
+        const menuBtn = this.add.rectangle(810, 505, 280, 56, 0x334155).setStrokeStyle(2, 0x94a3b8).setInteractive({ useHandCursor: true });
+        this.add.text(810, 505, 'IR AL HANGAR / MENÚ', { fontSize: '18px', fontStyle: 'bold', color: '#fff' }).setOrigin(0.5);
+        menuBtn.on('pointerdown', () => this.scene.start('MenuScene'));
+      }
+    }
+
+    // =========================================================================
+    // CONFIGURACIÓN E INICIALIZACIÓN DE PHASER 3
+    // =========================================================================
+    window.addEventListener('keydown', (e) => {
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    new Phaser.Game({
+      type: Phaser.AUTO,
+      parent: 'game-container',
+      width: 1280,
+      height: 720,
+      backgroundColor: '#050814',
+      scale: {
+        mode: Phaser.Scale.FIT,
+        autoCenter: Phaser.Scale.CENTER_BOTH
+      },
+      physics: {
+        default: 'arcade',
+        arcade: {
+          debug: false
+        }
+      },
+      scene: [BootScene, MenuScene, GameScene, EndScene]
+    });
+  </script>
+</body>
+</html>

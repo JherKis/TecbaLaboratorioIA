@@ -1,0 +1,333 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LA ÚLTIMA ESPERANZA</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#111;font-family:Arial;color:white}
+canvas{display:block}
+#hud{position:absolute;inset:0;pointer-events:none}
+.panel{background:#101820cc;padding:12px;border:1px solid #ffffff55;border-radius:10px}
+#top{position:absolute;top:12px;left:12px;display:flex;gap:10px;flex-wrap:wrap}
+#mission{position:absolute;top:12px;right:12px;width:230px}
+#bottom{position:absolute;bottom:15px;left:15px}
+#help{position:absolute;bottom:12px;right:12px;text-align:right;font-size:13px}
+.bar{width:150px;height:10px;background:#444;border-radius:10px;margin-top:5px;overflow:hidden}
+.fill{height:100%;background:#35d46b;width:100%}
+#message{position:absolute;top:45%;width:100%;text-align:center;font-size:25px;text-shadow:2px 2px 5px black}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div id="top">
+  <div class="panel">❤️ VIDA <div class="bar"><div id="health" class="fill"></div></div><span id="healthText">100</span></div>
+  <div class="panel">🔫 MUNICIÓN <b id="ammo">30</b></div>
+  <div class="panel">🧟 ELIMINADOS <b id="kills">0</b></div>
+  <div class="panel">💰 DINERO $<b id="money">0</b></div>
+ </div>
+ <div id="mission" class="panel">📍 MISIÓN<br><b>Encuentra suministros</b><p>Explora la ciudad y sobrevive a los zombis.</p></div>
+ <div id="bottom" class="panel">🌞 <span id="clock">DÍA</span></div>
+ <div id="help" class="panel">
+  W A S D: Moverse<br>
+  SHIFT: Correr<br>
+  C: Agacharse<br>
+  ESPACIO: Saltar<br>
+  CLIC: Disparar<br>
+  E: Entrar / salir del vehículo<br>
+  R: Recargar
+ </div>
+ <div id="message"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87a9b9);
+scene.fog=new THREE.Fog(0x87a9b9,35,170);
+
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,500);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x39452f,2));
+const sun=new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(30,60,20);
+sun.castShadow=true;
+scene.add(sun);
+
+const mat=(color)=>new THREE.MeshStandardMaterial({color,roughness:.85});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(240,240),mat(0x53634a));
+ground.rotation.x=-Math.PI/2;
+ground.receiveShadow=true;
+scene.add(ground);
+
+const roadMat=mat(0x292d30);
+function road(x,z,w,d){
+ const r=new THREE.Mesh(new THREE.BoxGeometry(w,.08,d),roadMat);
+ r.position.set(x,.04,z);scene.add(r);
+}
+road(0,.1,240,13);
+road(0,0,13,240);
+for(let i=-100;i<=100;i+=10){
+ const line=new THREE.Mesh(new THREE.BoxGeometry(.25,.04,3),mat(0xe5d7a2));
+ line.position.set(i,.11,0);scene.add(line);
+}
+
+const buildings=[];
+function building(x,z,w,d,h,color){
+ const group=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));
+ body.position.y=h/2;body.castShadow=true;body.receiveShadow=true;
+ group.add(body);
+ for(let y=2;y<h-1;y+=3){
+  for(let xx=-w/2+1;xx<w/2-0.5;xx+=2.5){
+   const win=new THREE.Mesh(new THREE.BoxGeometry(.9,1.2,.08),mat(0x8ba8ac));
+   win.position.set(xx,y,d/2+.05);group.add(win);
+   const win2=win.clone();win2.position.z=-d/2-.05;group.add(win2);
+  }
+ }
+ group.position.set(x,0,z);scene.add(group);
+ buildings.push({x,z,w,d,h});
+}
+for(let x=-90;x<=90;x+=25){
+ for(let z=-90;z<=90;z+=25){
+  if(Math.abs(x)<17||Math.abs(z)<17)continue;
+  building(x,z,12+Math.random()*5,12+Math.random()*5,8+Math.random()*23,
+   [0x77756d,0x817b70,0x626b70,0x8b8272][Math.floor(Math.random()*4)]);
+ }
+}
+
+function tree(x,z){
+ const g=new THREE.Group();
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,3),mat(0x59402a));
+ trunk.position.y=1.5;g.add(trunk);
+ const leaves=new THREE.Mesh(new THREE.SphereGeometry(2.2,8,8),mat(0x315d34));
+ leaves.position.y=4;g.add(leaves);
+ g.position.set(x,0,z);scene.add(g);
+}
+for(let i=0;i<100;i++)tree(Math.random()*210-105,Math.random()*210-105);
+
+function human(color){
+ const g=new THREE.Group();
+ const torso=new THREE.Mesh(new THREE.BoxGeometry(.8,1.1,.45),mat(color));
+ torso.position.y=1.55;g.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.28,12,12),mat(0xc89c7d));
+ head.position.y=2.35;g.add(head);
+ const legs=[];
+ for(let x of [-.23,.23]){
+  const leg=new THREE.Mesh(new THREE.BoxGeometry(.28,.9,.32),mat(0x343a40));
+  leg.position.set(x,.55,0);g.add(leg);legs.push(leg);
+ }
+ const arms=[];
+ for(let x of [-.53,.53]){
+  const arm=new THREE.Mesh(new THREE.BoxGeometry(.22,.85,.25),mat(color));
+  arm.position.set(x,1.6,0);g.add(arm);arms.push(arm);
+ }
+ g.userData={legs,arms};
+ g.traverse(o=>{if(o.isMesh)o.castShadow=true});
+ return g;
+}
+
+const player=human(0x263e4d);
+scene.add(player);
+player.position.set(0,0,5);
+
+const keys={};
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+
+let yaw=0,pitch=.25;
+let health=100,ammo=30,kills=0,money=0;
+let crouch=false,inCar=false,car=null;
+let lastShot=0;
+let reloading=false;
+let velocityY=0;
+let grounded=true;
+
+renderer.domElement.addEventListener('click',()=>{
+ if(document.pointerLockElement!==renderer.domElement)
+  renderer.domElement.requestPointerLock();
+ else shoot();
+});
+document.addEventListener('mousemove',e=>{
+ if(document.pointerLockElement===renderer.domElement){
+  yaw-=e.movementX*.002;
+  pitch=Math.max(-.15,Math.min(.8,pitch+e.movementY*.002));
+ }
+});
+addEventListener('mousedown',e=>{
+ if(e.button===0&&document.pointerLockElement===renderer.domElement)shoot();
+});
+
+const zombies=[];
+function zombie(x,z){
+ const zed=human(0x64734a);
+ zed.scale.setScalar(1.05);
+ zed.position.set(x,0,z);
+ scene.add(zed);
+ zombies.push({mesh:zed,hp:100,attack:0});
+}
+for(let i=0;i<18;i++)zombie(Math.random()*100-50,Math.random()*100-50);
+
+const cars=[];
+function makeCar(x,z,color){
+ const g=new THREE.Group();
+ const base=new THREE.Mesh(new THREE.BoxGeometry(2.2,.8,4),mat(color));
+ base.position.y=.8;g.add(base);
+ const top=new THREE.Mesh(new THREE.BoxGeometry(1.7,.8,2),mat(0x293d49));
+ top.position.set(0,1.55,-.2);g.add(top);
+ for(let a of [-1,1])for(let b of [-1,1]){
+  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,.25,12),mat(0x151515));
+  wheel.rotation.z=Math.PI/2;
+  wheel.position.set(a*1.12,.45,b*1.35);g.add(wheel);
+ }
+ g.position.set(x,0,z);scene.add(g);
+ cars.push(g);
+}
+makeCar(8,8,0x9b2924);
+makeCar(-8,-8,0x202c42);
+makeCar(25,10,0xb9b9b9);
+makeCar(-25,20,0x171717);
+
+function shoot(){
+ if(inCar||ammo<=0||Date.now()-lastShot<250)return;
+ lastShot=Date.now();ammo--;
+ const origin=camera.position.clone();
+ const dir=new THREE.Vector3();
+ camera.getWorldDirection(dir);
+ let target=null,dist=35;
+ for(const z of zombies){
+  if(z.hp<=0)continue;
+  const p=z.mesh.position.clone().add(new THREE.Vector3(0,1.3,0));
+  const v=p.sub(origin);
+  const along=v.dot(dir);
+  if(along<0||along>dist)continue;
+  const closest=origin.clone().addScaledVector(dir,along);
+  if(closest.distanceTo(origin.clone().add(v))<1.3){target=z;dist=along;}
+ }
+ if(target){
+  target.hp-=50;
+  if(target.hp<=0){
+   scene.remove(target.mesh);
+   kills++;money+=10;
+   document.getElementById('kills').textContent=kills;
+   document.getElementById('money').textContent=money;
+  }
+ }
+ document.getElementById('ammo').textContent=ammo;
+}
+function reload(){
+ if(reloading||ammo===30)return;
+ reloading=true;
+ setTimeout(()=>{ammo=30;reloading=false;document.getElementById('ammo').textContent=ammo},1200);
+}
+let lastE=false,lastC=false,lastR=false;
+function updatePlayer(dt){
+ if(keys.r&&!lastR)reload();lastR=!!keys.r;
+ if(keys.c&&!lastC)crouch=!crouch;lastC=!!keys.c;
+ if(keys.e&&!lastE){
+  if(!inCar){
+   const nearest=cars.find(c=>c.position.distanceTo(player.position)<4);
+   if(nearest){car=nearest;inCar=true;player.visible=false;}
+  }else{inCar=false;player.visible=true;player.position.copy(car.position);player.position.x+=3;car=null;}
+ }
+ lastE=!!keys.e;
+ const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+ const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+ let move=new THREE.Vector3();
+ if(keys.w)move.add(forward);
+ if(keys.s)move.sub(forward);
+ if(keys.d)move.add(right);
+ if(keys.a)move.sub(right);
+ if(move.length()>0)move.normalize();
+ const speed=(keys.shift?10:5)*(crouch?.45:1);
+ if(inCar){
+  const drive=move.clone().multiplyScalar(speed*1.6*dt);
+  car.position.add(drive);
+  if(move.length()>0)car.rotation.y=Math.atan2(-move.x,-move.z);
+  player.position.copy(car.position);
+ }else{
+  player.position.addScaledVector(move,speed*dt);
+  if(move.length()>0)player.rotation.y=Math.atan2(-move.x,-move.z);
+  if(keys[' ']&&grounded){velocityY=7;grounded=false;}
+  velocityY-=18*dt;
+  player.position.y+=velocityY*dt;
+  if(player.position.y<0){player.position.y=0;velocityY=0;grounded=true;}
+  player.scale.y=crouch?.72:1;
+  player.position.x=THREE.MathUtils.clamp(player.position.x,-115,115);
+  player.position.z=THREE.MathUtils.clamp(player.position.z,-115,115);
+  const moving=move.length()>0;
+  player.userData.legs.forEach((l,i)=>l.rotation.x=moving?Math.sin(Date.now()*.012+i*Math.PI)*.65:0);
+ }
+}
+function updateZombies(dt){
+ for(const z of zombies){
+  if(z.hp<=0)continue;
+  const target=inCar?car.position:player.position;
+  const delta=target.clone().sub(z.mesh.position);
+  const d=delta.length();
+  if(d>1.5){
+   delta.y=0;delta.normalize();
+   z.mesh.position.addScaledVector(delta,dt*(1.1+Math.random()*.15));
+   z.mesh.rotation.y=Math.atan2(-delta.x,-delta.z);
+  }else if(!inCar){
+   z.attack-=dt;
+   if(z.attack<=0){
+    health=Math.max(0,health-8);z.attack=1.2;
+    document.getElementById('health').style.width=health+'%';
+    document.getElementById('healthText').textContent=health;
+   }
+  }else{
+   // El vehículo protege al jugador.
+   z.mesh.position.addScaledVector(delta,-dt*2);
+  }
+ }
+ if(health<=0)document.getElementById('message').textContent='HAS SIDO DERROTADO — RECARGA LA PÁGINA';
+}
+let dayTime=0;
+function updateDay(dt){
+ dayTime+=dt;
+ const night=Math.floor(dayTime/120)%2===1;
+ document.getElementById('clock').textContent=night?'NOCHE':'DÍA';
+ const t=night?.22:1;
+ sun.intensity=t*2;
+ scene.background.set(night?0x101a2b:0x87a9b9);
+ scene.fog.color.set(night?0x101a2b:0x87a9b9);
+}
+function updateCamera(){
+ const target=inCar?car.position:player.position;
+ const distance=inCar?10:7;
+ const offset=new THREE.Vector3(
+  Math.sin(yaw)*distance,
+  3.2+pitch*2,
+  Math.cos(yaw)*distance
+ );
+ camera.position.copy(target).add(offset);
+ camera.lookAt(target.x,target.y+1.5,target.z);
+}
+let previous=performance.now();
+function loop(now){
+ requestAnimationFrame(loop);
+ const dt=Math.min((now-previous)/1000,.04);previous=now;
+ updatePlayer(dt);
+ updateZombies(dt);
+ updateDay(dt);
+ updateCamera();
+ renderer.render(scene,camera);
+}
+requestAnimationFrame(loop);
+addEventListener('resize',()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>

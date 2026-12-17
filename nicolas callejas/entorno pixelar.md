@@ -1,0 +1,1 @@
+War-torn city in flames, burning buildings with smoke, military helicopters in smoky sky with searchlights, tanks driving on debris-filled street in background, rubble and broken barricades in foreground, dramatic orange fire glow and dark smoke, panoramic game background view

@@ -1,0 +1,2 @@
+Llega a una nueva ciudad donde podes construir tu casa o tu trabajo.
+Recolecta monedas para comprar materiales de construccion y de jardineria,puedes crear un jardin una casa una picina y muchas cosas mas, puedes crear tu familia y tener nuevos amigos, puedes consegir tu propio trabajo y comensar una nueva vida, despues de consegir trabajo consuegiras dinero donde podras construir mas cosas y compraras tus alimentos en el supermercado

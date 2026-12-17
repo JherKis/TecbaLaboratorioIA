@@ -1,0 +1,732 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Operación Ciudad en Llamas - TPS</title>
+
+<style>
+body {
+    margin: 0;
+    overflow: hidden;
+    background: #111;
+    font-family: Arial, sans-serif;
+}
+canvas { display: block; }
+
+#hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    color: white;
+}
+
+#weapons {
+    position: absolute;
+    bottom: 25px;
+    left: 25px;
+    background: #101510dd;
+    padding: 15px;
+    border: 1px solid #75816e;
+}
+
+#health {
+    position: absolute;
+    bottom: 25px;
+    right: 25px;
+    background: #101510dd;
+    padding: 15px;
+    width: 190px;
+}
+
+.bar {
+    height: 12px;
+    background: #444;
+    margin-top: 6px;
+}
+
+.fill {
+    height: 100%;
+    width: 100%;
+    background: #30cf72;
+}
+
+#crosshair {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%,-50%);
+    font-size: 25px;
+}
+
+#help {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    background: #111c;
+    padding: 12px;
+    font-size: 13px;
+}
+
+#message {
+    position: absolute;
+    top: 20%;
+    width: 100%;
+    text-align: center;
+    font-weight: bold;
+    color: #ffd36a;
+}
+
+#start {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #000b;
+    color: white;
+    z-index: 5;
+    text-align: center;
+}
+
+#start button {
+    padding: 15px 30px;
+    background: #536c42;
+    border: none;
+    color: white;
+    font-size: 18px;
+    cursor: pointer;
+}
+</style>
+
+<script type="importmap">
+{
+ "imports": {
+   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+ }
+}
+</script>
+</head>
+
+<body>
+
+<div id="start">
+ <div>
+  <h1>OPERACIÓN: CIUDAD EN LLAMAS</h1>
+  <p>Prototipo de combate en tercera persona</p>
+  <button id="play">INICIAR MISIÓN</button>
+ </div>
+</div>
+
+<div id="hud">
+ <div id="help">
+  WASD: Moverse<br>
+  SHIFT: Correr<br>
+  C: Agacharse<br>
+  Z: Tumbarse (visual)<br>
+  RATÓN: Apuntar<br>
+  CLICK: Disparar<br>
+  R: Recargar<br>
+  1 / 2 / 3: Cambiar arma<br>
+  E: Interactuar
+ </div>
+
+ <div id="crosshair">+</div>
+ <div id="message"></div>
+
+ <div id="weapons">
+  <b>ARMAMENTO</b>
+  <div id="weaponName">Rifle de asalto</div>
+  <div id="ammo">30 / 120</div>
+ </div>
+
+ <div id="health">
+  <b>VIDA</b>
+  <div class="bar"><div id="healthFill" class="fill"></div></div>
+  <br>
+  <b>ENERGÍA</b>
+  <div class="bar"><div id="energyFill" class="fill"></div></div>
+ </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ESCENA
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8b8880);
+scene.fog = new THREE.Fog(0x77766e, 20, 100);
+
+const camera = new THREE.PerspectiveCamera(
+  70, window.innerWidth/window.innerHeight, 0.1, 200
+);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true
+});
+
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+// ILUMINACIÓN
+const ambient = new THREE.HemisphereLight(
+  0xffffff, 0x333333, 2
+);
+scene.add(ambient);
+
+const sunlight = new THREE.DirectionalLight(0xffd5a0, 2);
+sunlight.position.set(-20, 40, 20);
+sunlight.castShadow = true;
+scene.add(sunlight);
+
+// SUELO
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 200),
+  new THREE.MeshStandardMaterial({color: 0x454541})
+);
+floor.rotation.x = -Math.PI/2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// CARRETERA
+const road = new THREE.Mesh(
+  new THREE.PlaneGeometry(200, 13),
+  new THREE.MeshStandardMaterial({color: 0x252525})
+);
+road.rotation.x = -Math.PI/2;
+road.position.y = 0.02;
+scene.add(road);
+
+// CONSTRUCCIONES
+function building(x,z,w,h,d,color=0x514d48) {
+ const mesh = new THREE.Mesh(
+  new THREE.BoxGeometry(w,h,d),
+  new THREE.MeshStandardMaterial({color})
+ );
+ mesh.position.set(x,h/2,z);
+ mesh.castShadow = true;
+ mesh.receiveShadow = true;
+ scene.add(mesh);
+}
+
+for(let i=0;i<18;i++) {
+ const side = i%2===0 ? -1 : 1;
+ building(
+  side*PhaserRandom(13,22),
+  i*8-65,
+  8, PhaserRandom(8,19), 7,
+  0x46423e
+ );
+}
+
+// DECORACIÓN: FUEGO
+const fires = [];
+
+for(let i=0;i<9;i++) {
+ const fire = new THREE.Mesh(
+  new THREE.SphereGeometry(0.7,8,8),
+  new THREE.MeshBasicMaterial({color:0xff5b13})
+ );
+ fire.position.set(
+  PhaserRandom(-18,18),1,
+  PhaserRandom(-35,35)
+ );
+ scene.add(fire);
+ fires.push(fire);
+}
+
+// JUGADOR
+const player = new THREE.Group();
+scene.add(player);
+
+const uniform = new THREE.MeshStandardMaterial({
+ color: 0x686449
+});
+const skin = new THREE.MeshStandardMaterial({
+ color: 0xd0a17d
+});
+const hair = new THREE.MeshStandardMaterial({
+ color: 0x543625
+});
+const dark = new THREE.MeshStandardMaterial({
+ color: 0x282b25
+});
+
+// Torso
+const torso = new THREE.Mesh(
+ new THREE.BoxGeometry(0.75,1.05,0.4), uniform
+);
+torso.position.y = 1.35;
+player.add(torso);
+
+// Cabeza
+const head = new THREE.Mesh(
+ new THREE.SphereGeometry(0.24,16,16), skin
+);
+head.position.y = 2.1;
+player.add(head);
+
+// Cabello
+const hairMesh = new THREE.Mesh(
+ new THREE.SphereGeometry(0.245,16,10,0,Math.PI*2,0,Math.PI/2),
+ hair
+);
+hairMesh.position.y = 2.18;
+player.add(hairMesh);
+
+// Piernas
+const legs = [];
+
+for(let i=0;i<2;i++) {
+ const leg = new THREE.Mesh(
+  new THREE.BoxGeometry(0.27,0.85,0.3), dark
+ );
+ leg.position.set(i===0?-0.2:0.2,0.48,0);
+ player.add(leg);
+ legs.push(leg);
+}
+
+// Brazos
+const arms = [];
+
+for(let i=0;i<2;i++) {
+ const arm = new THREE.Mesh(
+  new THREE.BoxGeometry(0.22,0.85,0.25), uniform
+ );
+ arm.position.set(i===0?-0.49:0.49,1.35,0);
+ player.add(arm);
+ arms.push(arm);
+}
+
+// ARMA VISIBLE
+const gun = new THREE.Group();
+
+const gunBody = new THREE.Mesh(
+ new THREE.BoxGeometry(0.13,0.15,0.85),
+ dark
+);
+gun.add(gunBody);
+
+const barrel = new THREE.Mesh(
+ new THREE.CylinderGeometry(0.035,0.035,0.65,8),
+ dark
+);
+barrel.rotation.x = Math.PI/2;
+barrel.position.z = -0.62;
+gun.add(barrel);
+
+gun.position.set(0.42,1.45,-0.45);
+player.add(gun);
+
+// ENEMIGOS
+const enemies = [];
+
+function createEnemy(x,z) {
+ const enemy = new THREE.Group();
+
+ const body = new THREE.Mesh(
+  new THREE.BoxGeometry(0.7,1.05,0.4),
+  new THREE.MeshStandardMaterial({color:0x142d54})
+ );
+ body.position.y=1.3;
+ enemy.add(body);
+
+ const head = new THREE.Mesh(
+  new THREE.SphereGeometry(0.24,12,12),
+  skin
+ );
+ head.position.y=2.05;
+ enemy.add(head);
+
+ const helmet = new THREE.Mesh(
+  new THREE.SphereGeometry(0.27,12,8,0,Math.PI*2,0,Math.PI/2),
+  new THREE.MeshStandardMaterial({color:0x999d9d})
+ );
+ helmet.position.y=2.12;
+ enemy.add(helmet);
+
+ enemy.position.set(x,0,z);
+ scene.add(enemy);
+
+ enemies.push({
+  mesh:enemy,
+  hp:100,
+  attack:0
+ });
+}
+
+for(let i=0;i<10;i++) {
+ createEnemy(
+  PhaserRandom(-12,12),
+  PhaserRandom(-35,35)
+ );
+}
+
+// COMPAÑERO
+const ally = new THREE.Group();
+
+const allyBody = new THREE.Mesh(
+ new THREE.BoxGeometry(0.7,1.1,0.4),
+ new THREE.MeshStandardMaterial({color:0x31533d})
+);
+allyBody.position.y=1.3;
+ally.add(allyBody);
+
+const allyHead = new THREE.Mesh(
+ new THREE.SphereGeometry(0.25,12,12),
+ new THREE.MeshStandardMaterial({color:0x75472e})
+);
+allyHead.position.y=2.05;
+ally.add(allyHead);
+
+scene.add(ally);
+ally.position.set(3,0,-3);
+
+// ARMAS
+const weapons = [
+ {name:'Pistola',ammo:12,max:12,reserve:48,damage:35,delay:400},
+ {name:'Rifle de asalto',ammo:30,max:30,reserve:120,damage:25,delay:140},
+ {name:'Escopeta',ammo:8,max:8,reserve:32,damage:65,delay:750}
+];
+
+let selected=1;
+let health=100;
+let energy=100;
+let crouch=false;
+let prone=false;
+let reloading=false;
+let lastShot=0;
+let messageTimeout;
+
+const keys={};
+let mouseX=0;
+let mouseY=0;
+let shooting=false;
+let walkTime=0;
+
+// CONTROLES
+window.addEventListener('keydown',e=>{
+ keys[e.code]=true;
+
+ if(e.code==='Digit1') selectWeapon(0);
+ if(e.code==='Digit2') selectWeapon(1);
+ if(e.code==='Digit3') selectWeapon(2);
+
+ if(e.code==='KeyC') {
+  crouch=!crouch;
+  prone=false;
+  player.scale.y=crouch?0.75:1;
+  showMessage(crouch?'MODO SIGILO':'De pie');
+ }
+
+ if(e.code==='KeyZ') {
+  prone=!prone;
+  crouch=false;
+  player.scale.y=prone?0.4:1;
+ }
+
+ if(e.code==='KeyR') reload();
+ if(e.code==='KeyE') interact();
+});
+
+window.addEventListener('keyup',e=>{
+ keys[e.code]=false;
+});
+
+renderer.domElement.addEventListener('click',()=>{
+ renderer.domElement.requestPointerLock();
+});
+
+document.addEventListener('mousemove',e=>{
+ if(document.pointerLockElement===renderer.domElement) {
+  mouseX-=e.movementX*0.0025;
+  mouseY-=e.movementY*0.0018;
+  mouseY=THREE.MathUtils.clamp(mouseY,-0.5,0.6);
+ }
+});
+
+document.addEventListener('mousedown',e=>{
+ if(e.button===0 && document.pointerLockElement===renderer.domElement) {
+  shooting=true;
+ }
+});
+
+document.addEventListener('mouseup',()=>{
+ shooting=false;
+});
+
+// INICIAR
+document.getElementById('play').onclick=()=>{
+ document.getElementById('start').style.display='none';
+ renderer.domElement.requestPointerLock();
+};
+
+function PhaserRandom(min,max) {
+ return Math.random()*(max-min)+min;
+}
+
+function selectWeapon(index) {
+ selected=index;
+ const w=weapons[index];
+
+ gun.scale.set(
+  index===2?1.4:1,
+  index===2?1.3:1,
+  index===2?1.25:1
+ );
+
+ document.getElementById('weaponName').innerText=w.name;
+ updateHUD();
+ showMessage('Equipado: '+w.name);
+}
+
+// DISPARO
+const raycaster=new THREE.Raycaster();
+
+function shoot() {
+ const w=weapons[selected];
+ const now=performance.now();
+
+ if(reloading || w.ammo<=0 || now-lastShot<w.delay) return;
+
+ lastShot=now;
+ w.ammo--;
+
+ const origin=player.position.clone();
+ origin.y+=1.5;
+
+ const direction=new THREE.Vector3(
+  -Math.sin(mouseX),
+  mouseY,
+  -Math.cos(mouseX)
+ );
+
+ raycaster.set(origin,direction.normalize());
+
+ const targets=enemies.map(e=>e.mesh);
+ const hits=raycaster.intersectObjects(targets,true);
+
+ if(hits.length>0) {
+  let object=hits[0].object;
+  let enemy=enemies.find(e=>e.mesh===object || e.mesh.getObjectById(object.id));
+
+  if(!enemy) {
+   enemy=enemies.find(e=>e.mesh.children.includes(object));
+  }
+
+  if(enemy) {
+   enemy.hp-=w.damage;
+
+   if(enemy.hp<=0) {
+    scene.remove(enemy.mesh);
+    enemies.splice(enemies.indexOf(enemy),1);
+    showMessage('ENEMIGO ELIMINADO');
+   }
+  }
+ }
+
+ gun.rotation.x=-0.12;
+ setTimeout(()=>gun.rotation.x=0,80);
+
+ updateHUD();
+}
+
+// RECARGAR
+function reload() {
+ const w=weapons[selected];
+
+ if(reloading || w.ammo===w.max || w.reserve<=0) return;
+
+ reloading=true;
+ showMessage('RECARGANDO...');
+
+ setTimeout(()=>{
+  let amount=Math.min(w.max-w.ammo,w.reserve);
+  w.ammo+=amount;
+  w.reserve-=amount;
+  reloading=false;
+  updateHUD();
+  showMessage('RECARGA COMPLETADA');
+ },1300);
+}
+
+// INTERACCIÓN
+function interact() {
+ const distance=player.position.distanceTo(ally.position);
+
+ if(distance<4) {
+  weapons[selected].reserve+=20;
+  health=Math.min(100,health+20);
+  showMessage('ALIADO: Te he dado munición y medicinas.');
+  updateHUD();
+ } else {
+  showMessage('No hay compañeros cerca.');
+ }
+}
+
+// MENSAJES
+function showMessage(text) {
+ const element=document.getElementById('message');
+ element.innerText=text;
+ clearTimeout(messageTimeout);
+ messageTimeout=setTimeout(()=>element.innerText='',2500);
+}
+
+// HUD
+function updateHUD() {
+ const w=weapons[selected];
+
+ document.getElementById('ammo').innerText=
+  w.ammo+' / '+w.reserve;
+
+ document.getElementById('healthFill').style.width=
+  health+'%';
+
+ document.getElementById('energyFill').style.width=
+  energy+'%';
+}
+
+// CÁMARA EN TERCERA PERSONA
+const cameraOffset=new THREE.Vector3(0,3.5,7);
+
+function updateCamera() {
+ const yaw=mouseX;
+
+ const offset=cameraOffset.clone();
+ offset.applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
+
+ const target=player.position.clone();
+ target.y+=1.5;
+
+ const desired=target.clone().add(offset);
+
+ camera.position.lerp(desired,0.12);
+ camera.lookAt(
+  target.clone().add(
+   new THREE.Vector3(
+    -Math.sin(yaw)*2,
+    mouseY*3,
+    -Math.cos(yaw)*2
+   )
+  )
+ );
+}
+
+// MOVIMIENTO
+const clock=new THREE.Clock();
+
+function animate() {
+ requestAnimationFrame(animate);
+
+ const delta=Math.min(clock.getDelta(),0.05);
+
+ let forward=0;
+ let side=0;
+
+ if(keys.KeyW) forward=1;
+ if(keys.KeyS) forward=-1;
+ if(keys.KeyA) side=-1;
+ if(keys.KeyD) side=1;
+
+ const moving=forward!==0||side!==0;
+ const sprint=keys.ShiftLeft && moving && energy>0 && !crouch && !prone;
+
+ if(sprint) energy=Math.max(0,energy-25*delta);
+ else energy=Math.min(100,energy+13*delta);
+
+ let speed=sprint?9:crouch?3:prone?1.5:5;
+
+ const yaw=mouseX;
+
+ const moveX=(
+  -Math.sin(yaw)*forward+
+  Math.cos(yaw)*side
+ );
+
+ const moveZ=(
+  -Math.cos(yaw)*forward-
+  Math.sin(yaw)*side
+ );
+
+ player.position.x+=moveX*speed*delta;
+ player.position.z+=moveZ*speed*delta;
+
+ player.position.x=THREE.MathUtils.clamp(player.position.x,-85,85);
+ player.position.z=THREE.MathUtils.clamp(player.position.z,-85,85);
+
+ // Rotación hacia la dirección del movimiento
+ if(moving) {
+  const angle=Math.atan2(moveX,moveZ);
+  player.rotation.y=THREE.MathUtils.lerp(
+   player.rotation.y,
+   angle,
+   0.15
+  );
+
+  walkTime+=delta*(sprint?16:9);
+
+  legs[0].rotation.x=Math.sin(walkTime)*0.65;
+  legs[1].rotation.x=-Math.sin(walkTime)*0.65;
+  arms[0].rotation.x=-Math.sin(walkTime)*0.3;
+  arms[1].rotation.x=Math.sin(walkTime)*0.3;
+ } else {
+  legs.forEach(l=>l.rotation.x=0);
+  arms.forEach(a=>a.rotation.x=0);
+ }
+
+ // Orientación del arma y disparo
+ gun.rotation.y=0;
+ if(shooting) shoot();
+
+ // ENEMIGOS
+ enemies.forEach(enemy=>{
+  const pos=enemy.mesh.position;
+  const distance=pos.distanceTo(player.position);
+
+  if(distance<25) {
+   const direction=player.position.clone().sub(pos).normalize();
+
+   if(distance>4) {
+    pos.add(direction.multiplyScalar(2*delta));
+   }
+
+   enemy.mesh.lookAt(
+    player.position.x,0,player.position.z
+   );
+  }
+
+  enemy.attack+=delta;
+
+  if(distance<6 && enemy.attack>2.5) {
+   enemy.attack=0;
+   health=Math.max(0,health-8);
+   updateHUD();
+   showMessage('¡TE HAN DISPARADO!');
+  }
+ });
+
+ // FUEGOS ANIMADOS
+ fires.forEach(f=>{
+  f.scale.y=0.8+Math.random()*0.8;
+ });
+
+ updateCamera();
+ updateHUD();
+
+ renderer.render(scene,camera);
+}
+
+animate();
+
+// REDIMENSIONAR
+window.addEventListener('resize',()=>{
+ camera.aspect=window.innerWidth/window.innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(window.innerWidth,window.innerHeight);
+});
+
+</script>
+</body>
+</html>

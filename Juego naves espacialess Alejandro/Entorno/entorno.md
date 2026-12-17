@@ -1,0 +1,1 @@
+Estas en medio de una guerra, tu eres un piloto de las fuerzas especiales, tu mision es derrotar al otro bando enemigo que esta interesado en acabar con todo el universo y solo mantener su planeta de origen intacto, el ambiente sera en otros planetas y el espacio.

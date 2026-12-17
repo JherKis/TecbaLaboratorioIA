@@ -1,0 +1,1782 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Starfall - Shooter Espacial Retro</title>
+    <!-- Tailwind CSS para UI limpia, responsiva y estética retro-futurista -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Phaser 3 para el motor de juego 2D, físicas, partículas y escenas -->
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+    <!-- Tone.js para efectos de sonido sintetizados estilo arcade sin dependencias externas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Fuente Google Fonts estilo arcade y legible -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #05070f;
+            color: #f8fafc;
+            overflow: hidden;
+            user-select: none;
+            touch-action: none;
+        }
+        .font-retro {
+            font-family: 'Press Start 2P', monospace;
+        }
+        #game-container canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        /* Efecto de brillo neón sutil en paneles */
+        .neon-border {
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.25), inset 0 0 12px rgba(56, 189, 248, 0.1);
+        }
+        .neon-gold {
+            box-shadow: 0 0 20px rgba(250, 204, 21, 0.35), inset 0 0 10px rgba(250, 204, 21, 0.15);
+        }
+        /* Animación de letrero estilo Sonic clásico 16-bit */
+        @keyframes sonicSlideIn {
+            0% { transform: translateX(120%) skewX(-12deg); opacity: 0; }
+            15% { transform: translateX(0%) skewX(-12deg); opacity: 1; }
+            82% { transform: translateX(0%) skewX(-12deg); opacity: 1; }
+            100% { transform: translateX(-130%) skewX(-12deg); opacity: 0; }
+        }
+        .sonic-card-anim {
+            animation: sonicSlideIn 3.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        /* Barra de desplazamiento personalizada para selector de naves si es necesario */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.8);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.5);
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen flex flex-col items-center justify-center relative bg-slate-950">
+
+    <!-- Contenedor principal del lienzo de Phaser -->
+    <div id="game-container" class="relative w-full h-full flex items-center justify-center"></div>
+
+    <!-- ================================================================= -->
+    <!-- LETRERO DE INICIO DE ACTO ESTILO SONIC 16-BIT                     -->
+    <!-- ================================================================= -->
+    <div id="sonic-title-card" class="hidden pointer-events-none fixed inset-0 z-30 flex items-center justify-center overflow-hidden">
+        <div id="sonic-card-inner" class="relative bg-blue-700 border-4 border-yellow-400 px-8 py-6 sm:px-14 sm:py-8 shadow-[0_12px_0_#0f172a] max-w-xl w-11/12">
+            <!-- Franja roja lateral estilo Sonic -->
+            <div class="absolute top-0 left-0 bottom-0 w-4 sm:w-6 bg-red-600 border-r-4 border-yellow-400"></div>
+            <!-- Patrón de cuadros ajedrezados inferiores -->
+            <div class="absolute bottom-0 left-6 right-0 h-3 bg-[repeating-linear-gradient(90deg,#facc15_0,#facc15_12px,#0f172a_12px,#0f172a_24px)]"></div>
+            <div class="pl-4 sm:pl-6 text-left">
+                <div id="sonic-zone-name" class="font-retro text-lg sm:text-2xl text-white drop-shadow-[3px_3px_0_#0f172a] tracking-wide uppercase">
+                    DESERT ZONE
+                </div>
+                <div class="flex items-center gap-3 mt-3">
+                    <span class="font-retro text-xs sm:text-sm text-yellow-300 drop-shadow-[2px_2px_0_#0f172a]">ZONE</span>
+                    <span id="sonic-act-badge" class="font-retro text-xl sm:text-3xl text-amber-400 bg-red-600 border-2 border-white px-3 py-1 shadow-[3px_3px_0_#0f172a]">
+                        ACT 1
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- HUD SUPERIOR EN PARTIDA (Oculto en el menú principal)             -->
+    <!-- ================================================================= -->
+    <div id="hud-overlay" class="hidden pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-3 sm:p-5">
+        <!-- Fila Superior: Vidas, Nivel/Acto, Puntuación y Botón Pausa -->
+        <div class="flex flex-wrap items-start justify-between gap-2">
+            <!-- Panel Izquierdo: Escudo / Vidas y Nave activa -->
+            <div class="bg-slate-900/80 backdrop-blur-md border border-cyan-500/40 rounded-xl px-3.5 py-2.5 neon-border pointer-events-auto">
+                <div class="flex items-center gap-2 mb-1">
+                    <span id="hud-ship-name" class="text-xs font-bold uppercase tracking-wider text-cyan-300">Vanguard MK-I</span>
+                    <span id="hud-boost-badge" class="hidden text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/50 px-1.5 py-0.5 rounded-md animate-pulse">⚡ PROPULSOR ACTIVO</span>
+                </div>
+                <!-- Vidas / Corazones -->
+                <div class="flex items-center gap-1.5" id="hud-lives">
+                    <!-- Generado dinámicamente -->
+                </div>
+                <!-- Barra de Energía de Disparo Cargado -->
+                <div class="mt-2">
+                    <div class="flex justify-between text-[10px] text-slate-300 mb-0.5">
+                        <span>CARGA PLASMA</span>
+                        <span id="hud-charge-text">LISTO</span>
+                    </div>
+                    <div class="w-36 sm:w-44 h-2 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                        <div id="hud-charge-bar" class="h-full bg-gradient-to-r from-cyan-400 via-blue-500 to-fuchsia-500 w-0 transition-all duration-75"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Central: Nivel y Acto + Barra de Jefe -->
+            <div class="flex flex-col items-center">
+                <div class="bg-slate-900/85 backdrop-blur-md border border-indigo-500/40 rounded-xl px-4 py-2 text-center shadow-lg">
+                    <div id="hud-level-title" class="font-retro text-[10px] sm:text-xs text-amber-400 tracking-wide">NIVEL 1 - ACTO 1</div>
+                    <div id="hud-level-subtitle" class="text-[11px] text-slate-300 mt-0.5">Órbita Exterior</div>
+                    <!-- Barra de progreso de oleada hacia el jefe -->
+                    <div id="hud-wave-container" class="mt-1.5 w-40 sm:w-56 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="hud-wave-bar" class="h-full bg-emerald-400 w-0 transition-all duration-300"></div>
+                    </div>
+                </div>
+
+                <!-- Barra de Salud del Jefe / Mini-Jefe (Solo visible cuando aparece) -->
+                <div id="boss-hud" class="hidden mt-2 bg-slate-950/90 border border-rose-500/60 rounded-xl px-4 py-2 w-64 sm:w-96 shadow-xl">
+                    <div class="flex justify-between items-center mb-1">
+                        <span id="boss-name" class="font-retro text-[10px] text-rose-400">GUARDIÁN ORBITAL</span>
+                        <span id="boss-hp-text" class="text-[10px] font-bold text-rose-200">100%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-rose-500/40">
+                        <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-rose-600 via-red-500 to-amber-500 w-full transition-all duration-100"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Derecho: Puntuación, Inventario Especial y Menú -->
+            <div class="flex items-start gap-2 pointer-events-auto">
+                <div class="bg-slate-900/80 backdrop-blur-md border border-cyan-500/40 rounded-xl px-3.5 py-2 text-right neon-border">
+                    <div class="text-[10px] text-slate-400 uppercase tracking-wider">Puntuación</div>
+                    <div id="hud-score" class="font-retro text-xs sm:text-sm text-white mt-0.5">000000</div>
+                    <div class="flex items-center justify-end gap-2 mt-1.5 text-[11px]">
+                        <span title="Super Propulsores (Tecla Shift / X)" class="bg-amber-500/20 border border-amber-400/40 text-amber-300 px-2 py-0.5 rounded-md font-semibold">
+                            ⚡ <span id="hud-boost-count">1</span>
+                        </span>
+                        <span title="Bombas Nova (Tecla B / C)" class="bg-rose-500/20 border border-rose-400/40 text-rose-300 px-2 py-0.5 rounded-md font-semibold">
+                            💣 <span id="hud-bomb-count">1</span>
+                        </span>
+                    </div>
+                </div>
+                <button id="btn-pause" class="bg-slate-900/85 hover:bg-slate-800 border border-slate-600 text-slate-200 rounded-xl p-2.5 transition cursor-pointer" title="Volver al Hangar / Menú">
+                    ⚙️
+                </button>
+            </div>
+        </div>
+
+        <!-- Controles Táctiles para Dispositivos Móviles / Tablets -->
+        <div id="mobile-controls" class="sm:hidden flex justify-between items-end pb-2 pointer-events-auto">
+            <!-- Pad direccional táctil -->
+            <div class="grid grid-cols-3 gap-1.5 w-32 h-32">
+                <div></div>
+                <button id="touch-up" class="bg-slate-800/75 active:bg-cyan-500/50 border border-cyan-400/40 rounded-xl flex items-center justify-center text-lg">▲</button>
+                <div></div>
+                <button id="touch-left" class="bg-slate-800/75 active:bg-cyan-500/50 border border-cyan-400/40 rounded-xl flex items-center justify-center text-lg">◀</button>
+                <div class="bg-slate-900/50 rounded-xl"></div>
+                <button id="touch-right" class="bg-slate-800/75 active:bg-cyan-500/50 border border-cyan-400/40 rounded-xl flex items-center justify-center text-lg">▶</button>
+                <div></div>
+                <button id="touch-down" class="bg-slate-800/75 active:bg-cyan-500/50 border border-cyan-400/40 rounded-xl flex items-center justify-center text-lg">▼</button>
+                <div></div>
+            </div>
+
+            <!-- Botones de acción táctiles -->
+            <div class="flex flex-col gap-2 items-end">
+                <div class="flex gap-2">
+                    <button id="touch-boost" class="bg-amber-600/80 active:bg-amber-500 border border-amber-300 rounded-xl px-3 py-2 text-xs font-bold shadow-lg">⚡ BOOST</button>
+                    <button id="touch-bomb" class="bg-rose-600/80 active:bg-rose-500 border border-rose-300 rounded-xl px-3 py-2 text-xs font-bold shadow-lg">💣 BOMBA</button>
+                </div>
+                <button id="touch-fire" class="bg-cyan-600/85 active:bg-cyan-400 border border-cyan-200 rounded-2xl w-24 h-16 font-retro text-[10px] shadow-xl flex items-center justify-center text-center leading-tight">
+                    FUEGO /<br>CARGAR
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- MENÚ PRINCIPAL / HANGAR DE NAVES Y SELECTOR DE NIVELES            -->
+    <!-- ================================================================= -->
+    <div id="main-menu" class="fixed inset-0 z-20 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4 overflow-y-auto">
+        <div class="max-w-4xl w-full bg-slate-900/95 border border-cyan-500/40 rounded-2xl p-5 sm:p-8 neon-border my-auto">
+            <!-- Encabezado del juego -->
+            <div class="text-center mb-6">
+                <div class="inline-block px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/30 text-cyan-300 text-xs font-semibold tracking-widest uppercase mb-2">
+                    Misión Galáctica Arcade
+                </div>
+                <h1 class="font-retro text-2xl sm:text-4xl text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 via-sky-400 to-indigo-400 drop-shadow">
+                    STARFALL
+                </h1>
+                <p class="text-slate-400 text-xs sm:text-sm mt-2 max-w-xl mx-auto">
+                    Combate horizontal de desplazamiento lateral. Sobrevive a las oleadas espaciales, derrota a los mini-jefes y destruye la fortaleza final del Nivel 3 Acto 3.
+                </p>
+            </div>
+
+            <!-- Selector de Naves Espaciales (Hangar) -->
+            <div class="mb-6">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-2">
+                        <span>🚀 Hangar de Naves</span>
+                    </h2>
+                    <span class="text-xs text-slate-400">Récord Global: <strong id="menu-high-score" class="text-amber-400">0</strong> pts</span>
+                </div>
+
+                <div id="ships-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <!-- Tarjetas de naves inyectadas por JS -->
+                </div>
+            </div>
+
+            <!-- Selector de Nivel y Acto -->
+            <div class="mb-6">
+                <h2 class="text-xs sm:text-sm font-bold uppercase tracking-wider text-indigo-300 mb-3">
+                    🗺️ Seleccionar Sector de Despliegue
+                </h2>
+                <div id="levels-grid" class="grid grid-cols-3 sm:grid-cols-3 gap-2.5">
+                    <!-- Botones de Nivel 1-3 y Actos 1-3 inyectados por JS -->
+                </div>
+            </div>
+
+            <!-- Controles y Botón de Despegue -->
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4 flex flex-col gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-slate-300">
+                    <div>
+                        <span class="text-cyan-400 font-bold block mb-1">🕹️ Movimiento</span>
+                        <p>Flechas <kbd class="bg-slate-800 px-1.5 py-0.5 rounded">▲▼◀▶</kbd> o <kbd class="bg-slate-800 px-1.5 py-0.5 rounded">WASD</kbd> para pilotar en los 4 ejes.</p>
+                    </div>
+                    <div>
+                        <span class="text-fuchsia-400 font-bold block mb-1">🔥 Armamento</span>
+                        <p>Mantén <kbd class="bg-slate-800 px-1.5 py-0.5 rounded">Espacio</kbd> o <kbd class="bg-slate-800 px-1.5 py-0.5 rounded">Z</kbd> y suelta para disparo cargado. <kbd class="bg-slate-800 px-1.5 py-0.5 rounded">J</kbd> / <kbd class="bg-slate-800 px-1.5 py-0.5 rounded">Clic</kbd> para ráfaga rápida.</p>
+                    </div>
+                    <div>
+                        <span class="text-amber-400 font-bold block mb-1">⚡ Objetos Especiales</span>
+                        <p><kbd class="bg-slate-800 px-1.5 py-0.5 rounded">Shift</kbd> / <kbd class="bg-slate-800 px-1.5 py-0.5 rounded">X</kbd>: Super Propulsor.<br><kbd class="bg-slate-800 px-1.5 py-0.5 rounded">B</kbd> / <kbd class="bg-slate-800 px-1.5 py-0.5 rounded">C</kbd>: Bomba Nova.</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <p id="menu-message" class="text-xs text-cyan-300 font-medium">Selecciona una nave desbloqueada y despega hacia la zona de combate.</p>
+                    <button id="btn-start-game" class="w-full sm:w-auto bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-retro text-xs sm:text-sm px-6 py-3.5 rounded-xl shadow-lg shadow-cyan-500/30 transition cursor-pointer">
+                        ▶ INICIAR MISIÓN
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================= -->
+    <!-- PANTALLA DE FIN DE PARTIDA / VICTORIA DE NIVEL / CAMPAÑA          -->
+    <!-- ================================================================= -->
+    <div id="end-modal" class="hidden fixed inset-0 z-30 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+        <div class="max-w-md w-full bg-slate-900 border border-cyan-500/50 rounded-2xl p-6 text-center neon-border">
+            <div id="end-icon" class="text-4xl mb-3">🏆</div>
+            <h2 id="end-title" class="font-retro text-lg sm:text-xl text-amber-400 mb-2">¡SECTOR DESPEJADO!</h2>
+            <p id="end-subtitle" class="text-xs sm:text-sm text-slate-300 mb-4">Has derrotado al jefe de este acto.</p>
+
+            <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-4 mb-5 space-y-2 text-xs sm:text-sm">
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Puntuación Actual:</span>
+                    <span id="end-score" class="font-bold text-white">0</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-slate-400">Récord Personal:</span>
+                    <span id="end-highscore" class="font-bold text-amber-400">0</span>
+                </div>
+                <div id="end-unlock-banner" class="hidden mt-2 pt-2 border-t border-slate-800 text-emerald-400 font-bold text-xs">
+                    🎉 ¡Nueva nave desbloqueada en el Hangar!
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2.5 justify-center">
+                <button id="btn-end-menu" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs px-4 py-3 rounded-xl transition cursor-pointer">
+                    🚀 Volver al Hangar
+                </button>
+                <button id="btn-end-next" class="bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-retro text-xs px-5 py-3 rounded-xl shadow-lg transition cursor-pointer">
+                    SIGUIENTE ACTO ▶
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    /**
+     * =========================================================================
+     * STARFALL - MOTOR DE AUDIO SINTETIZADO CON TONE.JS
+     * Genera efectos retro 8-bit / 16-bit sin requerir archivos externos.
+     * =========================================================================
+     */
+    class SoundEngine {
+        constructor() {
+            this.initialized = false;
+            this.muted = false;
+        }
+
+        async init() {
+            if (this.initialized) return;
+            try {
+                await Tone.start();
+                // Sintetizador para láseres y disparos cargados
+                this.laserSynth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'sawtooth' },
+                    envelope: { attack: 0.005, decay: 0.08, sustain: 0.02, release: 0.08 }
+                }).toDestination();
+                this.laserSynth.volume.value = -14;
+
+                // Sintetizador para explosiones con ruido filtrado
+                this.noiseSynth = new Tone.NoiseSynth({
+                    noise: { type: 'brown' },
+                    envelope: { attack: 0.01, decay: 0.25, sustain: 0, release: 0.1 }
+                }).toDestination();
+                this.noiseSynth.volume.value = -10;
+
+                // Sintetizador para power-ups y desbloqueos
+                this.pickupSynth = new Tone.Synth({
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.2 }
+                }).toDestination();
+                this.pickupSynth.volume.value = -10;
+
+                this.initialized = true;
+            } catch (e) {
+                console.warn('Audio no disponible:', e);
+            }
+        }
+
+        playLaser() {
+            if (!this.initialized || this.muted) return;
+            const now = Tone.now();
+            this.laserSynth.triggerAttackRelease('C6', '32n', now);
+        }
+
+        playChargedShot(chargeRatio) {
+            if (!this.initialized || this.muted) return;
+            const now = Tone.now();
+            const notes = chargeRatio >= 0.85 ? ['C4', 'G4', 'C5', 'G5'] : ['E4', 'B4', 'E5'];
+            this.laserSynth.triggerAttackRelease(notes, '16n', now);
+        }
+
+        playExplosion(big = false) {
+            if (!this.initialized || this.muted) return;
+            this.noiseSynth.triggerAttackRelease(big ? '4n' : '16n');
+        }
+
+        playPickup(type = 'normal') {
+            if (!this.initialized || this.muted) return;
+            const now = Tone.now();
+            if (type === 'bomb') {
+                this.pickupSynth.triggerAttackRelease('A4', '16n', now);
+                this.pickupSynth.triggerAttackRelease('E5', '16n', now + 0.08);
+            } else {
+                this.pickupSynth.triggerAttackRelease('E5', '16n', now);
+                this.pickupSynth.triggerAttackRelease('B5', '16n', now + 0.07);
+            }
+        }
+
+        playBoost() {
+            if (!this.initialized || this.muted) return;
+            const now = Tone.now();
+            this.pickupSynth.triggerAttackRelease('C4', '16n', now);
+            this.pickupSynth.triggerAttackRelease('G4', '16n', now + 0.06);
+            this.pickupSynth.triggerAttackRelease('C5', '8n', now + 0.12);
+        }
+    }
+
+    const sfx = new SoundEngine();
+
+    /**
+     * =========================================================================
+     * CONFIGURACIÓN GLOBAL DE NAVES, NIVELES Y PROGRESO PERSISTENTE
+     * =========================================================================
+     */
+    const SHIPS_CATALOG = [
+        {
+            id: 'vanguard',
+            name: 'Vanguard MK-I',
+            role: 'Equilibrada',
+            speed: 330,
+            fireRate: 210,
+            bulletDamage: 14,
+            maxLives: 4,
+            primaryColor: 0x38bdf8,
+            accentColor: 0xe0f2fe,
+            unlockRequirement: 'Disponible desde el inicio',
+            unlockedByDefault: true,
+            statsText: 'Vel: ★★★☆ | Fuego: ★★★☆ | Escudo: 4'
+        },
+        {
+            id: 'interceptor',
+            name: 'Valkyrie VX-9',
+            role: 'Velocidad y Cadencia',
+            speed: 440,
+            fireRate: 145,
+            bulletDamage: 12,
+            maxLives: 3,
+            primaryColor: 0xf43f5e,
+            accentColor: 0xfecdd3,
+            unlockRequirement: 'Alcanza 2,500 pts o supera el Nivel 1',
+            unlockedByDefault: false,
+            statsText: 'Vel: ★★★★ | Fuego: ★★★★ | Escudo: 3'
+        },
+        {
+            id: 'dreadnought',
+            name: 'Titan Aegis-X',
+            role: 'Artillería Pesada',
+            speed: 270,
+            fireRate: 240,
+            bulletDamage: 24,
+            maxLives: 5,
+            primaryColor: 0xfacc15,
+            accentColor: 0xfef08a,
+            unlockRequirement: 'Alcanza 7,500 pts o supera el Nivel 2',
+            unlockedByDefault: false,
+            statsText: 'Vel: ★★☆☆ | Fuego: ★★★★ | Escudo: 5'
+        }
+    ];
+
+    // Estructura de 3 Niveles con 3 Actos cada uno (9 fases totales) - Estética 16-bit con Desierto
+    const CAMPAIGN_STAGES = [
+        // NIVEL 1: DESIERTO DE ARENA Y DUNAS 16-BIT
+        { level: 1, act: 1, zoneName: 'SANDOPOLIS DESERT', title: 'NIVEL 1 - ACTO 1', subtitle: 'Dunas del Desierto', theme: 'desert', bgTop: 0x1d4ed8, bgBottom: 0x60a5fa, duneBack: 0xd97706, duneFront: 0xf59e0b, groundColor: 0xb45309, groundTop: 0xfbbf24, accentColor: 0xfef08a, enemyKillsNeeded: 10, bossType: 'miniboss_1_1', bossName: 'ESCARABAJO SOLAR', bossHp: 260, isAct3FullBoss: false },
+        { level: 1, act: 2, zoneName: 'MIRAGE CANYON', title: 'NIVEL 1 - ACTO 2', subtitle: 'Cañón de Ruinas', theme: 'desert', bgTop: 0x9a3412, bgBottom: 0xf97316, duneBack: 0x92400e, duneFront: 0xd97706, groundColor: 0x78350f, groundTop: 0xf59e0b, accentColor: 0xfde047, enemyKillsNeeded: 14, bossType: 'miniboss_1_2', bossName: 'GUARDIÁN DE ARENA', bossHp: 340, isAct3FullBoss: false },
+        { level: 1, act: 3, zoneName: 'PYRAMID CORE', title: 'NIVEL 1 - ACTO 3', subtitle: 'Pirámide del Faraón', theme: 'desert', bgTop: 0x311042, bgBottom: 0x9d174d, duneBack: 0x701a75, duneFront: 0xb45309, groundColor: 0x451a03, groundTop: 0xd97706, accentColor: 0xfacc15, enemyKillsNeeded: 16, bossType: 'boss_1_3', bossName: 'ESFINGE DE HIERRO', bossHp: 560, isAct3FullBoss: true },
+
+        // NIVEL 2: NEBULOSA Y MESETA VOLCÁNICA 16-BIT
+        { level: 2, act: 1, zoneName: 'CRIMSON VALLEY', title: 'NIVEL 2 - ACTO 1', subtitle: 'Valle Carmesí', theme: 'volcanic', bgTop: 0x450a0a, bgBottom: 0x991b1b, duneBack: 0x7f1d1d, duneFront: 0xb91c1c, groundColor: 0x450a0a, groundTop: 0xef4444, accentColor: 0xfda4af, enemyKillsNeeded: 16, bossType: 'miniboss_2_1', bossName: 'ESPECTRO SOLAR', bossHp: 440, isAct3FullBoss: false },
+        { level: 2, act: 2, zoneName: 'MAGMA FOUNDRY', title: 'NIVEL 2 - ACTO 2', subtitle: 'Refinería de Plasma', theme: 'volcanic', bgTop: 0x2e1065, bgBottom: 0x86198f, duneBack: 0x581c87, duneFront: 0x9333ea, groundColor: 0x3b0764, groundTop: 0xd946ef, accentColor: 0xf0abfc, enemyKillsNeeded: 18, bossType: 'miniboss_2_2', bossName: 'CAÑONERA VALKYRIA', bossHp: 540, isAct3FullBoss: false },
+        { level: 2, act: 3, zoneName: 'RED NEBULA', title: 'NIVEL 2 - ACTO 3', subtitle: 'Corazón de la Nebulosa', theme: 'volcanic', bgTop: 0x1e1b4b, bgBottom: 0xbe123c, duneBack: 0x4c0519, duneFront: 0x881337, groundColor: 0x27272a, groundTop: 0xf43f5e, accentColor: 0xfacc15, enemyKillsNeeded: 20, bossType: 'boss_2_3', bossName: 'LEVIATÁN DE PLASMA', bossHp: 850, isAct3FullBoss: true },
+
+        // NIVEL 3: FORTALEZA DEL VACÍO 16-BIT (ACTO 3 = JEFE FINAL COMPLETO)
+        { level: 3, act: 1, zoneName: 'DEATH EGG OUTER', title: 'NIVEL 3 - ACTO 1', subtitle: 'Muralla Exterior', theme: 'space', bgTop: 0x090d16, bgBottom: 0x1e1b4b, duneBack: 0x1e293b, duneFront: 0x334155, groundColor: 0x0f172a, groundTop: 0x38bdf8, accentColor: 0x7dd3fc, enemyKillsNeeded: 18, bossType: 'miniboss_3_1', bossName: 'COLOSO DE OBSIDIANA', bossHp: 640, isAct3FullBoss: false },
+        { level: 3, act: 2, zoneName: 'STARLIGHT REACTOR', title: 'NIVEL 3 - ACTO 2', subtitle: 'Reactor Dimensional', theme: 'space', bgTop: 0x0f0722, bgBottom: 0x311042, duneBack: 0x3b0764, duneFront: 0x581c87, groundColor: 0x1e1b4b, groundTop: 0xa855f7, accentColor: 0xe9d5ff, enemyKillsNeeded: 22, bossType: 'miniboss_3_2', bossName: 'GUARDIÁN OMEGA', bossHp: 780, isAct3FullBoss: false },
+        { level: 3, act: 3, zoneName: 'FINAL FORTRESS', title: 'NIVEL 3 - ACTO 3', subtitle: 'TRONO DEL EMPERADOR ESTELAR', theme: 'space', bgTop: 0x05050a, bgBottom: 0x2e0b29, duneBack: 0x4a044e, duneFront: 0x701a75, groundColor: 0x18181b, groundTop: 0xfacc15, accentColor: 0xfef08a, enemyKillsNeeded: 12, bossType: 'final_boss_3_3', bossName: 'OVERLORD STARFALL', bossHp: 1450, isAct3FullBoss: true }
+    ];
+
+    // Estado persistente del jugador
+    const GameState = {
+        selectedShipId: 'vanguard',
+        selectedStageIndex: 0,
+        highScore: 0,
+        unlockedShips: ['vanguard'],
+        maxStageUnlocked: 0, // Índice en CAMPAIGN_STAGES
+        currentScore: 0,
+
+        load() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('starfall_save_v1'));
+                if (saved) {
+                    this.highScore = saved.highScore || 0;
+                    this.unlockedShips = Array.isArray(saved.unlockedShips) ? saved.unlockedShips : ['vanguard'];
+                    this.maxStageUnlocked = typeof saved.maxStageUnlocked === 'number' ? saved.maxStageUnlocked : 0;
+                    if (this.unlockedShips.includes(saved.selectedShipId)) {
+                        this.selectedShipId = saved.selectedShipId;
+                    }
+                }
+            } catch (e) {
+                console.warn('No se pudo cargar progreso:', e);
+            }
+        },
+
+        save() {
+            try {
+                localStorage.setItem('starfall_save_v1', JSON.stringify({
+                    selectedShipId: this.selectedShipId,
+                    highScore: this.highScore,
+                    unlockedShips: this.unlockedShips,
+                    maxStageUnlocked: this.maxStageUnlocked
+                }));
+            } catch (e) {
+                console.warn('No se pudo guardar progreso:', e);
+            }
+        },
+
+        checkUnlocks(score, completedStageIdx = -1) {
+            let newlyUnlocked = false;
+            if (score > this.highScore) {
+                this.highScore = score;
+            }
+            // Desbloquear Valkyrie VX-9 (2,500 pts o completar Nivel 1 Acto 3)
+            if (!this.unlockedShips.includes('interceptor') && (this.highScore >= 2500 || completedStageIdx >= 2)) {
+                this.unlockedShips.push('interceptor');
+                newlyUnlocked = true;
+            }
+            // Desbloquear Titan Aegis-X (7,500 pts o completar Nivel 2 Acto 3)
+            if (!this.unlockedShips.includes('dreadnought') && (this.highScore >= 7500 || completedStageIdx >= 5)) {
+                this.unlockedShips.push('dreadnought');
+                newlyUnlocked = true;
+            }
+            if (completedStageIdx >= 0 && completedStageIdx + 1 > this.maxStageUnlocked) {
+                this.maxStageUnlocked = Math.min(CAMPAIGN_STAGES.length - 1, completedStageIdx + 1);
+            }
+            this.save();
+            return newlyUnlocked;
+        }
+    };
+
+    GameState.load();
+
+    /**
+     * =========================================================================
+     * ESCENA PRINCIPAL DE PHASER 3: COMBATE ESPACIAL HORIZONTAL
+     * =========================================================================
+     */
+    class StarfallScene extends Phaser.Scene {
+        constructor() {
+            super({ key: 'StarfallScene' });
+        }
+
+        preload() {
+            // Generamos texturas vectoriales/pixel-art nítidas por código (cero dependencias externas)
+            this.createProceduralTextures();
+        }
+
+        createProceduralTextures() {
+            // 1. Texturas de las 3 naves jugables
+            SHIPS_CATALOG.forEach(ship => {
+                if (this.textures.exists(`ship_${ship.id}`)) return;
+                const g = this.make.graphics({ x: 0, y: 0, add: false });
+
+                // Propulsor trasero
+                g.fillStyle(0x38bdf8, 0.9);
+                g.fillTriangle(4, 16, 16, 11, 16, 21);
+
+                // Fuselaje principal según modelo
+                g.fillStyle(ship.primaryColor, 1);
+                if (ship.id === 'vanguard') {
+                    g.fillTriangle(56, 16, 12, 4, 12, 28);
+                    g.fillStyle(ship.accentColor, 1);
+                    g.fillTriangle(42, 16, 18, 9, 18, 23);
+                } else if (ship.id === 'interceptor') {
+                    // Ala en flecha agresiva
+                    g.fillTriangle(60, 16, 8, 2, 20, 16);
+                    g.fillTriangle(60, 16, 8, 30, 20, 16);
+                    g.fillStyle(ship.accentColor, 1);
+                    g.fillRect(22, 13, 24, 6);
+                } else {
+                    // Dreadnought robusto
+                    g.fillRoundedRect(10, 5, 38, 22, 5);
+                    g.fillTriangle(60, 16, 44, 6, 44, 26);
+                    g.fillStyle(ship.accentColor, 1);
+                    g.fillRect(16, 9, 24, 14);
+                }
+
+                // Cabina de cristal
+                g.fillStyle(0x0f172a, 1);
+                g.fillEllipse(36, 16, 14, 6);
+                g.fillStyle(0x7dd3fc, 0.9);
+                g.fillEllipse(37, 15, 9, 3);
+
+                g.generateTexture(`ship_${ship.id}`, 64, 32);
+                g.destroy();
+            });
+
+            // 2. Proyectil normal del jugador
+            if (!this.textures.exists('bullet_normal')) {
+                const g = this.make.graphics({ add: false });
+                g.fillStyle(0x38bdf8, 1);
+                g.fillRoundedRect(0, 2, 18, 4, 2);
+                g.fillStyle(0xffffff, 1);
+                g.fillRoundedRect(4, 3, 12, 2, 1);
+                g.generateTexture('bullet_normal', 18, 8);
+                g.destroy();
+            }
+
+            // 3. Proyectil cargado (gran esfera de plasma)
+            if (!this.textures.exists('bullet_charged')) {
+                const g = this.make.graphics({ add: false });
+                g.fillStyle(0xd946ef, 0.45);
+                g.fillCircle(18, 18, 18);
+                g.fillStyle(0x38bdf8, 0.85);
+                g.fillCircle(18, 18, 12);
+                g.fillStyle(0xffffff, 1);
+                g.fillCircle(20, 18, 7);
+                g.generateTexture('bullet_charged', 36, 36);
+                g.destroy();
+            }
+
+            // 4. Proyectil enemigo
+            if (!this.textures.exists('bullet_enemy')) {
+                const g = this.make.graphics({ add: false });
+                g.fillStyle(0xf43f5e, 1);
+                g.fillCircle(6, 6, 6);
+                g.fillStyle(0xfef08a, 1);
+                g.fillCircle(6, 6, 3);
+                g.generateTexture('bullet_enemy', 12, 12);
+                g.destroy();
+            }
+
+            // 5. Enemigos estándar (3 variantes)
+            const enemySpecs = [
+                { key: 'enemy_scout', color: 0xf43f5e, core: 0xfda4af },
+                { key: 'enemy_fighter', color: 0xf97316, core: 0xfed7aa },
+                { key: 'enemy_elite', color: 0xa855f7, core: 0xe9d5ff }
+            ];
+            enemySpecs.forEach(spec => {
+                if (this.textures.exists(spec.key)) return;
+                const g = this.make.graphics({ add: false });
+                g.fillStyle(spec.color, 1);
+                g.fillTriangle(4, 16, 36, 4, 36, 28);
+                g.fillStyle(spec.core, 1);
+                g.fillCircle(22, 16, 6);
+                g.generateTexture(spec.key, 40, 32);
+                g.destroy();
+            });
+
+            // 6. Jefes y Mini-jefes
+            if (!this.textures.exists('boss_ship')) {
+                const g = this.make.graphics({ add: false });
+                g.fillStyle(0xbe123c, 1);
+                g.fillRoundedRect(24, 14, 88, 68, 14);
+                g.fillTriangle(4, 48, 32, 18, 32, 78);
+                g.fillStyle(0xf43f5e, 1);
+                g.fillRect(36, 8, 56, 12);
+                g.fillRect(36, 76, 56, 12);
+                // Núcleo brillante
+                g.fillStyle(0xfacc15, 1);
+                g.fillCircle(52, 48, 14);
+                g.fillStyle(0xffffff, 1);
+                g.fillCircle(49, 48, 6);
+                g.generateTexture('boss_ship', 120, 96);
+                g.destroy();
+            }
+
+            // 7. Jefes Finales de Acto 3 (Acorazado Gigante)
+            if (!this.textures.exists('final_boss_ship')) {
+                const g = this.make.graphics({ add: false });
+                g.fillStyle(0x4c1d95, 1);
+                g.fillRoundedRect(30, 12, 130, 116, 18);
+                g.fillStyle(0x7e22ce, 1);
+                g.fillTriangle(6, 70, 44, 18, 44, 122);
+                g.fillStyle(0xe11d48, 1);
+                g.fillRect(48, 4, 84, 16);
+                g.fillRect(48, 120, 84, 16);
+                // Cañones frontales
+                g.fillStyle(0x94a3b8, 1);
+                g.fillRect(14, 34, 26, 10);
+                g.fillRect(14, 96, 26, 10);
+                // Núcleo central
+                g.fillStyle(0xfacc15, 1);
+                g.fillCircle(78, 70, 22);
+                g.fillStyle(0xffffff, 1);
+                g.fillCircle(74, 70, 10);
+                g.generateTexture('final_boss_ship', 168, 140);
+                g.destroy();
+            }
+
+            // 8. Objetos recolectables: Super Propulsor (Rayo) y Bomba Nova
+            if (!this.textures.exists('item_boost')) {
+                const g = this.make.graphics({ add: false });
+                g.fillStyle(0xf59e0b, 0.35);
+                g.fillCircle(16, 16, 16);
+                g.fillStyle(0xfacc15, 1);
+                g.fillTriangle(18, 4, 8, 18, 16, 18);
+                g.fillTriangle(14, 28, 24, 14, 16, 14);
+                g.generateTexture('item_boost', 32, 32);
+                g.destroy();
+            }
+
+            if (!this.textures.exists('item_bomb')) {
+                const g = this.make.graphics({ add: false });
+                g.fillStyle(0xf43f5e, 0.35);
+                g.fillCircle(16, 16, 16);
+                g.fillStyle(0xe11d48, 1);
+                g.fillCircle(16, 17, 10);
+                g.fillStyle(0xfef08a, 1);
+                g.fillRect(14, 4, 4, 5);
+                g.generateTexture('item_bomb', 32, 32);
+                g.destroy();
+            }
+
+            // 9. Partícula genérica de explosión
+            if (!this.textures.exists('spark')) {
+                const g = this.make.graphics({ add: false });
+                g.fillStyle(0xffffff, 1);
+                g.fillRect(0, 0, 6, 6);
+                g.generateTexture('spark', 6, 6);
+                g.destroy();
+            }
+
+            // 10. Obstáculos 16-bit para esquivar (Rocas del desierto/asteroides y Pilares/Columnas)
+            if (!this.textures.exists('obstacle_rock')) {
+                const g = this.make.graphics({ add: false });
+                // Roca pixel-art 16-bit con sombreado
+                g.fillStyle(0x78350f, 1);
+                g.fillRect(8, 4, 32, 40);
+                g.fillRect(4, 10, 40, 28);
+                g.fillStyle(0xb45309, 1);
+                g.fillRect(8, 6, 26, 30);
+                g.fillStyle(0xf59e0b, 1);
+                g.fillRect(10, 8, 14, 12);
+                g.fillStyle(0x451a03, 1);
+                g.fillRect(26, 22, 12, 16);
+                g.generateTexture('obstacle_rock', 48, 48);
+                g.destroy();
+            }
+
+            if (!this.textures.exists('obstacle_pillar')) {
+                const g = this.make.graphics({ add: false });
+                // Columna / Tótem 16-bit que emerge del suelo o techo
+                g.fillStyle(0x451a03, 1);
+                g.fillRect(0, 0, 44, 130);
+                g.fillStyle(0xb45309, 1);
+                g.fillRect(4, 0, 36, 130);
+                g.fillStyle(0xf59e0b, 1);
+                g.fillRect(8, 0, 10, 130);
+                // Bandas decorativas estilo ruinas 16-bit
+                g.fillStyle(0xfacc15, 1);
+                g.fillRect(2, 12, 40, 8);
+                g.fillRect(2, 60, 40, 8);
+                g.fillRect(2, 108, 40, 8);
+                g.generateTexture('obstacle_pillar', 44, 130);
+                g.destroy();
+            }
+        }
+
+        create() {
+            const { width, height } = this.scale;
+            this.stageConfig = CAMPAIGN_STAGES[GameState.selectedStageIndex];
+            this.shipConfig = SHIPS_CATALOG.find(s => s.id === GameState.selectedShipId) || SHIPS_CATALOG[0];
+
+            // Variables de estado de la partida
+            this.isPaused = false;
+            this.isStageEnded = false;
+            this.lives = this.shipConfig.maxLives;
+            this.invulnerableUntil = 0;
+            this.lastFired = 0;
+
+            // Variables de carga, objetos especiales y progreso de oleada
+            this.isCharging = false;
+            this.chargeStartTime = 0;
+            this.maxChargeDuration = 1200;
+            this.boostCount = 1;
+            this.bombCount = 1;
+            this.boostActiveUntil = 0;
+            this.enemiesDefeated = 0;
+            this.bossSpawned = false;
+            this.bossEntity = null;
+
+            // Capa de nebulosa / cielo degradado 16-bit
+            this.bgGraphics = this.add.graphics();
+            this.drawStageBackground();
+
+            // Sol / Luna gigante retro 16-bit en el horizonte
+            const sunColor = this.stageConfig.theme === 'desert' ? 0xfef08a : (this.stageConfig.theme === 'volcanic' ? 0xfb7185 : 0x38bdf8);
+            this.horizonSun = this.add.circle(width * 0.72, height * 0.34, 62, sunColor, 0.85);
+            // Bandas horizontales estilo 16-bit sobre el sol
+            this.sunStripes = this.add.graphics();
+            this.sunStripes.fillStyle(this.stageConfig.bgBottom, 0.75);
+            for (let sy = 15; sy <= 55; sy += 14) {
+                this.sunStripes.fillRect(width * 0.72 - 70, height * 0.34 + sy, 140, 4);
+            }
+
+            // Estrellas / Nubes pixeladas en 2 planos de velocidad (parallax)
+            this.starsFar = [];
+            this.starsNear = [];
+            const isDesert = this.stageConfig.theme === 'desert';
+            for (let i = 0; i < (isDesert ? 18 : 50); i++) {
+                const s = this.add.rectangle(
+                    Phaser.Math.Between(0, width),
+                    Phaser.Math.Between(20, height * 0.55),
+                    isDesert ? Phaser.Math.Between(28, 64) : 3,
+                    isDesert ? 8 : 3,
+                    isDesert ? 0xffffff : 0xffffff,
+                    isDesert ? 0.35 : Phaser.Math.FloatBetween(0.3, 0.7)
+                );
+                this.starsFar.push(s);
+            }
+            for (let i = 0; i < (isDesert ? 12 : 28); i++) {
+                const s = this.add.rectangle(
+                    Phaser.Math.Between(0, width),
+                    Phaser.Math.Between(30, height * 0.65),
+                    isDesert ? Phaser.Math.Between(40, 85) : 4,
+                    isDesert ? 10 : 3,
+                    isDesert ? 0xfef3c7 : this.stageConfig.accentColor,
+                    isDesert ? 0.5 : Phaser.Math.FloatBetween(0.5, 0.95)
+                );
+                this.starsNear.push(s);
+            }
+
+            // Dunas / Montañas 16-bit en parallax + Suelo ajedrezado estilo Sonic
+            this.groundHeight = 54;
+            this.dunesGraphics = this.add.graphics();
+            this.groundGraphics = this.add.graphics();
+            this.duneOffset = 0;
+            this.groundOffset = 0;
+
+            // Mostrar letrero estilo Sonic clásico al iniciar el acto
+            this.showSonicStageBanner();
+
+            // =================================================================
+            // JUGADOR Y GRUPOS DE FÍSICA
+            // =================================================================
+            this.player = this.physics.add.sprite(width * 0.14, height * 0.45, `ship_${this.shipConfig.id}`);
+            this.player.setCollideWorldBounds(true);
+            this.player.body.setSize(46, 20);
+            this.player.body.setOffset(10, 6);
+
+            // Aura visual cuando el jugador carga un disparo
+            this.chargeAura = this.add.circle(this.player.x + 28, this.player.y, 6, 0x38bdf8, 0);
+
+            // Grupos de entidades
+            this.playerBullets = this.physics.add.group();
+            this.enemyBullets = this.physics.add.group();
+            this.enemies = this.physics.add.group();
+            this.obstacles = this.physics.add.group();
+            this.powerups = this.physics.add.group();
+
+            // Emisor de partículas para explosiones
+            this.explosionEmitter = this.add.particles(0, 0, 'spark', {
+                speed: { min: 60, max: 260 },
+                scale: { start: 1.2, end: 0 },
+                alpha: { start: 1, end: 0 },
+                lifespan: 420,
+                emitting: false
+            });
+
+            // =================================================================
+            // CONTROLES DE TECLADO, RATÓN Y TÁCTILES
+            // =================================================================
+            this.cursors = this.input.keyboard.createCursorKeys();
+            this.keys = this.input.keyboard.addKeys({
+                W: Phaser.Input.Keyboard.KeyCodes.W,
+                A: Phaser.Input.Keyboard.KeyCodes.A,
+                S: Phaser.Input.Keyboard.KeyCodes.S,
+                D: Phaser.Input.Keyboard.KeyCodes.D,
+                SPACE: Phaser.Input.Keyboard.KeyCodes.SPACE,
+                Z: Phaser.Input.Keyboard.KeyCodes.Z,
+                J: Phaser.Input.Keyboard.KeyCodes.J,
+                SHIFT: Phaser.Input.Keyboard.KeyCodes.SHIFT,
+                X: Phaser.Input.Keyboard.KeyCodes.X,
+                B: Phaser.Input.Keyboard.KeyCodes.B,
+                C: Phaser.Input.Keyboard.KeyCodes.C
+            });
+
+            // Disparo rápido con clic izquierdo
+            this.input.on('pointerdown', (pointer) => {
+                if (this.isPaused || this.isStageEnded) return;
+                // Evitar disparar si toca botones HUD
+                if (pointer.y < 95) return;
+                this.fireNormalShot();
+            });
+
+            // Enlazar eventos de carga con Espacio / Z
+            this.keys.SPACE.on('down', () => this.startCharging());
+            this.keys.SPACE.on('up', () => this.releaseChargedShot());
+            this.keys.Z.on('down', () => this.startCharging());
+            this.keys.Z.on('up', () => this.releaseChargedShot());
+
+            // Objetos especiales
+            this.keys.SHIFT.on('down', () => this.activateSuperBoost());
+            this.keys.X.on('down', () => this.activateSuperBoost());
+            this.keys.B.on('down', () => this.activateNovaBomb());
+            this.keys.C.on('down', () => this.activateNovaBomb());
+
+            // Configurar controles táctiles móviles
+            this.setupMobileTouchControls();
+
+            // =================================================================
+            // COLISIONES
+            // =================================================================
+            this.physics.add.overlap(this.playerBullets, this.enemies, this.onBulletHitEnemy, null, this);
+            this.physics.add.overlap(this.playerBullets, this.obstacles, this.onBulletHitObstacle, null, this);
+            this.physics.add.overlap(this.player, this.enemies, this.onPlayerHitEnemy, null, this);
+            this.physics.add.overlap(this.player, this.obstacles, this.onPlayerHitObstacle, null, this);
+            this.physics.add.overlap(this.player, this.enemyBullets, this.onPlayerHitByBullet, null, this);
+            this.physics.add.overlap(this.player, this.powerups, this.onPlayerCollectPowerup, null, this);
+
+            // =================================================================
+            // TEMPORIZADOR DE OLEADAS ENEMIGAS Y OBSTÁCULOS
+            // =================================================================
+            this.spawnTimer = this.time.addEvent({
+                delay: Math.max(850, 1450 - this.stageConfig.level * 160),
+                callback: this.spawnEnemyWave,
+                callbackScope: this,
+                loop: true
+            });
+
+            this.obstacleTimer = this.time.addEvent({
+                delay: Math.max(1500, 2300 - this.stageConfig.level * 220),
+                callback: this.spawnObstacle,
+                callbackScope: this,
+                loop: true
+            });
+
+            // Evento de redimensionamiento responsivo
+            this.scale.on('resize', (gameSize) => {
+                this.physics.world.setBounds(0, 0, gameSize.width, gameSize.height - this.groundHeight);
+                this.drawStageBackground();
+            });
+            this.physics.world.setBounds(0, 0, width, height - this.groundHeight);
+
+            // Actualizar HUD inicial
+            this.updateHUD();
+        }
+
+        showSonicStageBanner() {
+            const card = document.getElementById('sonic-title-card');
+            const inner = document.getElementById('sonic-card-inner');
+            const zoneEl = document.getElementById('sonic-zone-name');
+            const actEl = document.getElementById('sonic-act-badge');
+            if (!card || !inner) return;
+
+            zoneEl.textContent = this.stageConfig.zoneName || this.stageConfig.subtitle;
+            actEl.textContent = `ACT ${this.stageConfig.act}`;
+
+            card.classList.remove('hidden');
+            inner.classList.remove('sonic-card-anim');
+            void inner.offsetWidth; // Reiniciar animación CSS
+            inner.classList.add('sonic-card-anim');
+
+            this.time.delayedCall(3150, () => {
+                card.classList.add('hidden');
+            });
+        }
+
+        drawStageBackground() {
+            const { width, height } = this.scale;
+            this.bgGraphics.clear();
+            this.bgGraphics.fillGradientStyle(
+                this.stageConfig.bgTop, this.stageConfig.bgTop,
+                this.stageConfig.bgBottom, this.stageConfig.bgBottom, 1
+            );
+            this.bgGraphics.fillRect(0, 0, width, height);
+        }
+
+        drawScrollingGround(delta) {
+            const { width, height } = this.scale;
+            const groundY = height - this.groundHeight;
+            const speed = (this.isBoostActive() ? 360 : 185) * (delta / 1000);
+            this.groundOffset = (this.groundOffset + speed) % 64;
+            this.duneOffset = (this.duneOffset + speed * 0.45) % 240;
+
+            // 1. Dunas / Pirámides o Montañas 16-bit de fondo
+            this.dunesGraphics.clear();
+            this.dunesGraphics.fillStyle(this.stageConfig.duneBack, 0.85);
+            for (let x = -this.duneOffset - 240; x < width + 240; x += 240) {
+                this.dunesGraphics.fillTriangle(x, groundY, x + 120, groundY - 115, x + 240, groundY);
+            }
+            this.dunesGraphics.fillStyle(this.stageConfig.duneFront, 0.95);
+            for (let x = -(this.duneOffset * 1.4 % 180) - 180; x < width + 180; x += 180) {
+                this.dunesGraphics.fillTriangle(x, groundY, x + 90, groundY - 68, x + 180, groundY);
+            }
+
+            // 2. Suelo 16-bit con patrón ajedrezado estilo Sonic / Green Hill / Sandopolis
+            this.groundGraphics.clear();
+            this.groundGraphics.fillStyle(this.stageConfig.groundColor, 1);
+            this.groundGraphics.fillRect(0, groundY, width, this.groundHeight);
+
+            // Franja superior de arena/césped/metal 16-bit
+            this.groundGraphics.fillStyle(this.stageConfig.groundTop, 1);
+            this.groundGraphics.fillRect(0, groundY, width, 12);
+
+            // Cuadrícula ajedrezada característica 16-bit en desplazamiento
+            const tileSize = 16;
+            for (let x = -this.groundOffset; x < width + 64; x += tileSize) {
+                const colIdx = Math.floor((x + this.groundOffset) / tileSize);
+                for (let row = 0; row < 2; row++) {
+                    if ((colIdx + row) % 2 === 0) {
+                        this.groundGraphics.fillStyle(this.stageConfig.duneFront, 0.65);
+                        this.groundGraphics.fillRect(x, groundY + 14 + row * 18, tileSize, 16);
+                    }
+                }
+            }
+        }
+
+        setupMobileTouchControls() {
+            this.touchInput = { up: false, down: false, left: false, right: false };
+
+            const bindHold = (id, key) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.onpointerdown = (e) => { e.preventDefault(); this.touchInput[key] = true; };
+                el.onpointerup = (e) => { e.preventDefault(); this.touchInput[key] = false; };
+                el.onpointerleave = () => { this.touchInput[key] = false; };
+            };
+
+            bindHold('touch-up', 'up');
+            bindHold('touch-down', 'down');
+            bindHold('touch-left', 'left');
+            bindHold('touch-right', 'right');
+
+            const btnFire = document.getElementById('touch-fire');
+            if (btnFire) {
+                btnFire.onpointerdown = (e) => {
+                    e.preventDefault();
+                    this.fireNormalShot();
+                    this.startCharging();
+                };
+                btnFire.onpointerup = (e) => {
+                    e.preventDefault();
+                    this.releaseChargedShot();
+                };
+            }
+
+            const btnBoost = document.getElementById('touch-boost');
+            if (btnBoost) btnBoost.onclick = () => this.activateSuperBoost();
+
+            const btnBomb = document.getElementById('touch-bomb');
+            if (btnBomb) btnBomb.onclick = () => this.activateNovaBomb();
+        }
+
+        isBoostActive() {
+            return this.time.now < this.boostActiveUntil;
+        }
+
+        startCharging() {
+            if (this.isPaused || this.isStageEnded || this.isCharging) return;
+            this.isCharging = true;
+            this.chargeStartTime = this.time.now;
+        }
+
+        releaseChargedShot() {
+            if (!this.isCharging) return;
+            const elapsed = this.time.now - this.chargeStartTime;
+            const chargeRatio = Phaser.Math.Clamp(elapsed / this.maxChargeDuration, 0, 1);
+
+            this.isCharging = false;
+            this.chargeAura.setAlpha(0);
+
+            if (this.isPaused || this.isStageEnded) return;
+
+            // Si apenas se pulsó rápidamente Espacio/Z, dispara tiro normal + carga mínima
+            if (chargeRatio < 0.22) {
+                this.fireNormalShot();
+                return;
+            }
+
+            // Disparo cargado potente
+            const bullet = this.playerBullets.create(this.player.x + 34, this.player.y, 'bullet_charged');
+            const scale = 0.75 + chargeRatio * 0.95;
+            bullet.setScale(scale);
+            bullet.setVelocityX(760 + chargeRatio * 220);
+            bullet.damage = Math.round(this.shipConfig.bulletDamage * (2.5 + chargeRatio * 5.5));
+            bullet.isCharged = true;
+            bullet.pierceCount = chargeRatio >= 0.8 ? 3 : 1;
+
+            sfx.playChargedShot(chargeRatio);
+            this.cameras.main.shake(90, 0.003 * chargeRatio);
+            this.updateHUD();
+        }
+
+        fireNormalShot() {
+            if (this.isPaused || this.isStageEnded) return;
+            const now = this.time.now;
+            const effectiveFireRate = this.isBoostActive() ? this.shipConfig.fireRate * 0.55 : this.shipConfig.fireRate;
+            if (now - this.lastFired < effectiveFireRate) return;
+            this.lastFired = now;
+
+            const createLaser = (offsetY) => {
+                // Disparo estrictamente horizontal (ángulo 0, velocidad Y = 0)
+                const b = this.playerBullets.create(this.player.x + 28, this.player.y + offsetY, 'bullet_normal');
+                b.setVelocity(740, 0);
+                b.setAngle(0);
+                b.damage = this.isBoostActive() ? Math.round(this.shipConfig.bulletDamage * 1.4) : this.shipConfig.bulletDamage;
+                b.isCharged = false;
+                b.pierceCount = 0;
+            };
+
+            if (this.isBoostActive()) {
+                // Triple ráfaga estrictamente horizontal cuando el Super Propulsor está activo
+                createLaser(-10);
+                createLaser(0);
+                createLaser(10);
+            } else if (this.shipConfig.id === 'dreadnought') {
+                // Doble cañón pesado horizontal para Titan Aegis-X
+                createLaser(-8);
+                createLaser(8);
+            } else {
+                createLaser(0);
+            }
+
+            sfx.playLaser();
+        }
+
+        activateSuperBoost() {
+            if (this.isPaused || this.isStageEnded) return;
+            if (this.boostCount <= 0 || this.isBoostActive()) return;
+
+            this.boostCount--;
+            this.boostActiveUntil = this.time.now + 6500; // 6.5 segundos de sobrecarga
+            sfx.playBoost();
+
+            // Efecto visual de destello dorado/cian
+            this.cameras.main.flash(220, 56, 189, 248);
+            this.updateHUD();
+        }
+
+        activateNovaBomb() {
+            if (this.isPaused || this.isStageEnded) return;
+            if (this.bombCount <= 0) return;
+
+            this.bombCount--;
+            sfx.playExplosion(true);
+            this.cameras.main.flash(350, 244, 63, 94);
+            this.cameras.main.shake(260, 0.012);
+
+            // Limpiar todos los proyectiles enemigos en pantalla
+            this.enemyBullets.clear(true, true);
+
+            // Dañar gravemente o destruir a todos los enemigos actuales
+            this.enemies.getChildren().slice().forEach(enemy => {
+                if (!enemy.active) return;
+                this.damageEnemy(enemy, 140);
+            });
+
+            // Destruir también los obstáculos en pantalla
+            this.obstacles.getChildren().slice().forEach(obs => {
+                if (!obs.active) return;
+                this.explosionEmitter.explode(12, obs.x, obs.y);
+                obs.destroy();
+            });
+
+            this.updateHUD();
+        }
+
+        spawnObstacle() {
+            if (this.isPaused || this.isStageEnded || this.bossSpawned) return;
+
+            const { width, height } = this.scale;
+            const groundY = height - this.groundHeight;
+            const isPillar = Math.random() < 0.45;
+
+            if (isPillar) {
+                // Pilar / Tótem 16-bit anclado al suelo del desierto o colgando desde arriba
+                const fromBottom = Math.random() < 0.65;
+                const posY = fromBottom ? groundY - 62 : 65;
+                const pillar = this.obstacles.create(width + 40, posY, 'obstacle_pillar');
+                pillar.setVelocityX(-(195 + this.stageConfig.level * 25));
+                pillar.hp = 45;
+                pillar.destructible = true;
+            } else {
+                // Roca o bloque flotante en medio de la ruta de vuelo que obliga a esquivar
+                const posY = Phaser.Math.Between(75, Math.max(130, groundY - 55));
+                const rock = this.obstacles.create(width + 40, posY, 'obstacle_rock');
+                rock.setVelocityX(-(225 + this.stageConfig.level * 30));
+                rock.hp = 32;
+                rock.destructible = true;
+            }
+        }
+
+        onBulletHitObstacle(bullet, obstacle) {
+            if (!bullet.active || !obstacle.active) return;
+            const dmg = bullet.damage || 14;
+            if (!bullet.isCharged) {
+                bullet.destroy();
+            }
+            obstacle.hp -= dmg;
+            obstacle.setTintFill(0xffffff);
+            this.time.delayedCall(60, () => {
+                if (obstacle.active) obstacle.clearTint();
+            });
+
+            if (obstacle.hp <= 0) {
+                this.explosionEmitter.explode(14, obstacle.x, obstacle.y);
+                sfx.playExplosion(false);
+                GameState.currentScore += 50;
+                obstacle.destroy();
+                this.updateHUD();
+            }
+        }
+
+        onPlayerHitObstacle(player, obstacle) {
+            if (!obstacle.active) return;
+            if (this.time.now < this.invulnerableUntil || this.isBoostActive()) {
+                if (this.isBoostActive()) {
+                    this.explosionEmitter.explode(14, obstacle.x, obstacle.y);
+                    sfx.playExplosion(false);
+                    obstacle.destroy();
+                }
+                return;
+            }
+            this.explosionEmitter.explode(14, obstacle.x, obstacle.y);
+            obstacle.destroy();
+            this.damagePlayer();
+        }
+
+        spawnEnemyWave() {
+            if (this.isPaused || this.isStageEnded || this.bossSpawned) return;
+
+            const { width, height } = this.scale;
+            const playableHeight = height - this.groundHeight - 60;
+            const level = this.stageConfig.level;
+
+            const count = Phaser.Math.Between(1, level === 1 ? 2 : 3);
+            const types = level === 1
+                ? ['enemy_scout', 'enemy_fighter']
+                : ['enemy_scout', 'enemy_fighter', 'enemy_elite'];
+
+            for (let i = 0; i < count; i++) {
+                const type = Phaser.Utils.Array.GetRandom(types);
+                const spawnY = Phaser.Math.Between(65, Math.max(120, playableHeight));
+                const enemy = this.enemies.create(width + 40 + i * 55, spawnY, type);
+
+                const baseHp = type === 'enemy_scout' ? 20 : (type === 'enemy_fighter' ? 36 : 56);
+                enemy.hp = Math.round(baseHp * (1 + (level - 1) * 0.35));
+                enemy.maxHp = enemy.hp;
+                enemy.isBoss = false;
+                enemy.scoreValue = type === 'enemy_scout' ? 120 : (type === 'enemy_fighter' ? 200 : 320);
+                enemy.movePattern = Phaser.Math.Between(0, 2);
+                enemy.spawnTime = this.time.now + i * 200;
+                enemy.baseY = spawnY;
+                enemy.nextShootTime = this.time.now + Phaser.Math.Between(1100, 2400);
+
+                const speedX = -(175 + level * 32 + (type === 'enemy_scout' ? 45 : 0));
+                enemy.setVelocityX(speedX);
+            }
+        }
+
+        spawnStageBoss() {
+            if (this.bossSpawned) return;
+            this.bossSpawned = true;
+
+            const { width, height } = this.scale;
+            const centerY = (height - this.groundHeight) * 0.48;
+            const textureKey = this.stageConfig.isAct3FullBoss ? 'final_boss_ship' : 'boss_ship';
+
+            const boss = this.enemies.create(width + 110, centerY, textureKey);
+            boss.isBoss = true;
+            boss.hp = this.stageConfig.bossHp;
+            boss.maxHp = this.stageConfig.bossHp;
+            boss.scoreValue = this.stageConfig.isAct3FullBoss ? 2500 : 1000;
+            boss.targetX = width * (this.stageConfig.isAct3FullBoss ? 0.78 : 0.80);
+            boss.nextShootTime = this.time.now + 1400;
+            boss.phaseAngle = 0;
+
+            this.bossEntity = boss;
+            this.bossMaxHp = boss.maxHp;
+            this.bossHp = boss.hp;
+
+            // Mostrar barra de salud del jefe en el HUD
+            const bossHud = document.getElementById('boss-hud');
+            document.getElementById('boss-name').textContent = this.stageConfig.bossName;
+            bossHud.classList.remove('hidden');
+            this.updateBossHUD();
+
+            this.cameras.main.shake(300, 0.008);
+        }
+
+        onBulletHitEnemy(bullet, enemy) {
+            if (!bullet.active || !enemy.active) return;
+
+            const dmg = bullet.damage || 14;
+            if (bullet.isCharged && bullet.pierceCount > 0) {
+                bullet.pierceCount--;
+            } else {
+                bullet.destroy();
+            }
+
+            this.damageEnemy(enemy, dmg);
+        }
+
+        damageEnemy(enemy, amount) {
+            if (!enemy.active) return;
+            enemy.hp -= amount;
+
+            // Destello blanco de impacto
+            enemy.setTintFill(0xffffff);
+            this.time.delayedCall(65, () => {
+                if (enemy.active) enemy.clearTint();
+            });
+
+            if (enemy.isBoss) {
+                this.bossHp = Math.max(0, enemy.hp);
+                this.updateBossHUD();
+            }
+
+            if (enemy.hp <= 0) {
+                this.destroyEnemy(enemy);
+            }
+        }
+
+        destroyEnemy(enemy) {
+            const x = enemy.x;
+            const y = enemy.y;
+            const wasBoss = enemy.isBoss;
+            const points = enemy.scoreValue || 100;
+
+            this.explosionEmitter.explode(wasBoss ? 48 : 16, x, y);
+            sfx.playExplosion(wasBoss);
+
+            GameState.currentScore += points;
+            if (GameState.currentScore > GameState.highScore) {
+                GameState.highScore = GameState.currentScore;
+            }
+
+            // Posibilidad de soltar objeto especial (Super Propulsor o Bomba Nova)
+            if (!wasBoss && Math.random() < 0.16) {
+                const itemKey = Math.random() < 0.55 ? 'item_boost' : 'item_bomb';
+                const item = this.powerups.create(x, y, itemKey);
+                item.itemType = itemKey === 'item_boost' ? 'boost' : 'bomb';
+                item.setVelocityX(-120);
+            }
+
+            enemy.destroy();
+
+            if (wasBoss) {
+                this.bossEntity = null;
+                document.getElementById('boss-hud').classList.add('hidden');
+                this.completeCurrentStage();
+            } else {
+                this.enemiesDefeated++;
+                if (!this.bossSpawned && this.enemiesDefeated >= this.stageConfig.enemyKillsNeeded) {
+                    this.spawnStageBoss();
+                }
+            }
+
+            this.updateHUD();
+        }
+
+        onPlayerCollectPowerup(player, item) {
+            if (!item.active) return;
+            if (item.itemType === 'boost') {
+                this.boostCount = Math.min(3, this.boostCount + 1);
+                sfx.playPickup('boost');
+            } else {
+                this.bombCount = Math.min(3, this.bombCount + 1);
+                sfx.playPickup('bomb');
+            }
+            GameState.currentScore += 150;
+            item.destroy();
+            this.updateHUD();
+        }
+
+        onPlayerHitEnemy(player, enemy) {
+            if (this.time.now < this.invulnerableUntil || this.isBoostActive()) {
+                // Con Super Propulsor activo, embestir enemigos los destruye sin recibir daño
+                if (this.isBoostActive() && !enemy.isBoss) {
+                    this.destroyEnemy(enemy);
+                }
+                return;
+            }
+            if (!enemy.isBoss) {
+                this.destroyEnemy(enemy);
+            }
+            this.damagePlayer();
+        }
+
+        onPlayerHitByBullet(player, bullet) {
+            if (!bullet.active) return;
+            bullet.destroy();
+            if (this.time.now < this.invulnerableUntil) return;
+            this.damagePlayer();
+        }
+
+        damagePlayer() {
+            this.lives--;
+            this.invulnerableUntil = this.time.now + 1600;
+            sfx.playExplosion(true);
+            this.cameras.main.shake(220, 0.01);
+            this.explosionEmitter.explode(22, this.player.x, this.player.y);
+
+            this.updateHUD();
+
+            if (this.lives <= 0) {
+                this.triggerGameOver();
+            }
+        }
+
+        update(time, delta) {
+            if (this.isPaused || this.isStageEnded) return;
+
+            const { width, height } = this.scale;
+
+            // 1. Actualizar fondo parallax y suelo planetario
+            const starSpeedMult = this.isBoostActive() ? 2.4 : 1;
+            this.starsFar.forEach(s => {
+                s.x -= 45 * starSpeedMult * (delta / 1000);
+                if (s.x < 0) s.x = width;
+            });
+            this.starsNear.forEach(s => {
+                s.x -= 115 * starSpeedMult * (delta / 1000);
+                if (s.x < 0) s.x = width;
+            });
+            this.drawScrollingGround(delta);
+
+            // 2. Movimiento del jugador en 4 direcciones
+            let vx = 0;
+            let vy = 0;
+            const moveSpeed = this.shipConfig.speed * (this.isBoostActive() ? 1.35 : 1);
+
+            if (this.cursors.left.isDown || this.keys.A.isDown || this.touchInput.left) vx = -moveSpeed;
+            else if (this.cursors.right.isDown || this.keys.D.isDown || this.touchInput.right) vx = moveSpeed;
+
+            if (this.cursors.up.isDown || this.keys.W.isDown || this.touchInput.up) vy = -moveSpeed;
+            else if (this.cursors.down.isDown || this.keys.S.isDown || this.touchInput.down) vy = moveSpeed;
+
+            // Normalizar diagonal
+            if (vx !== 0 && vy !== 0) {
+                vx *= 0.7071;
+                vy *= 0.7071;
+            }
+            this.player.setVelocity(vx, vy);
+
+            // Disparo continuo con tecla J
+            if (this.keys.J.isDown) {
+                this.fireNormalShot();
+            }
+
+            // 3. Efecto visual de invulnerabilidad / propulsor / carga
+            if (time < this.invulnerableUntil) {
+                this.player.setAlpha(Math.sin(time * 0.03) > 0 ? 1 : 0.3);
+            } else {
+                this.player.setAlpha(1);
+            }
+
+            if (this.isBoostActive()) {
+                this.player.setTint(0xfef08a);
+            } else {
+                this.player.clearTint();
+            }
+
+            // Actualizar barra de carga y aura del jugador
+            if (this.isCharging) {
+                const ratio = Phaser.Math.Clamp((time - this.chargeStartTime) / this.maxChargeDuration, 0, 1);
+                this.chargeAura.setPosition(this.player.x + 30, this.player.y);
+                this.chargeAura.setRadius(6 + ratio * 16);
+                this.chargeAura.setFillStyle(ratio >= 0.85 ? 0xd946ef : 0x38bdf8, 0.55 + ratio * 0.35);
+
+                const bar = document.getElementById('hud-charge-bar');
+                const txt = document.getElementById('hud-charge-text');
+                if (bar) bar.style.width = `${Math.round(ratio * 100)}%`;
+                if (txt) txt.textContent = ratio >= 0.85 ? '¡MÁXIMA!' : `${Math.round(ratio * 100)}%`;
+            } else {
+                const bar = document.getElementById('hud-charge-bar');
+                const txt = document.getElementById('hud-charge-text');
+                if (bar && bar.style.width !== '0%') bar.style.width = '0%';
+                if (txt && txt.textContent !== 'LISTO') txt.textContent = 'LISTO';
+            }
+
+            // Actualizar insignia de propulsor en HUD
+            const boostBadge = document.getElementById('hud-boost-badge');
+            if (boostBadge) {
+                if (this.isBoostActive()) boostBadge.classList.remove('hidden');
+                else boostBadge.classList.add('hidden');
+            }
+
+            // 4. Comportamiento de enemigos y jefes
+            this.enemies.getChildren().slice().forEach(enemy => {
+                if (!enemy.active) return;
+
+                if (enemy.isBoss) {
+                    // Entrada horizontal y patrulla vertical del Jefe
+                    if (enemy.x > enemy.targetX) {
+                        enemy.setVelocityX(-120);
+                    } else {
+                        enemy.setVelocityX(0);
+                        enemy.phaseAngle += 0.024 * (this.stageConfig.isAct3FullBoss ? 1.25 : 1);
+                        const amp = (height - this.groundHeight) * 0.32;
+                        const midY = (height - this.groundHeight) * 0.48;
+                        enemy.y = midY + Math.sin(enemy.phaseAngle) * amp;
+                    }
+
+                    // Patrones de ataque del Jefe
+                    if (time > enemy.nextShootTime) {
+                        this.fireBossPattern(enemy);
+                        enemy.nextShootTime = time + (this.stageConfig.isAct3FullBoss ? 1150 : 1450);
+                    }
+                } else {
+                    // Movimiento senoidal en enemigos de oleada
+                    if (enemy.movePattern === 1) {
+                        enemy.setVelocityY(Math.sin((time - enemy.spawnTime) * 0.005) * 110);
+                    } else if (enemy.movePattern === 2) {
+                        const dy = this.player.y - enemy.y;
+                        enemy.setVelocityY(Phaser.Math.Clamp(dy * 0.8, -90, 90));
+                    }
+
+                    // Disparo enemigo
+                    if (time > enemy.nextShootTime && enemy.x < width - 30 && enemy.x > this.player.x + 60) {
+                        this.fireEnemyBullet(enemy);
+                        enemy.nextShootTime = time + Phaser.Math.Between(1700, 2900);
+                    }
+
+                    if (enemy.x < -60) {
+                        enemy.destroy();
+                    }
+                }
+            });
+
+            // 5. Limpiar proyectiles y objetos fuera de pantalla
+            this.playerBullets.getChildren().slice().forEach(b => {
+                if (b.x > width + 50 || b.y < -30 || b.y > height + 30) b.destroy();
+            });
+            this.enemyBullets.getChildren().slice().forEach(b => {
+                if (b.x < -40 || b.x > width + 40 || b.y < -40 || b.y > height + 40) b.destroy();
+            });
+            this.obstacles.getChildren().slice().forEach(obs => {
+                if (obs.x < -60) obs.destroy();
+            });
+            this.powerups.getChildren().slice().forEach(p => {
+                if (p.x < -40) p.destroy();
+            });
+        }
+
+        fireEnemyBullet(enemy) {
+            // Disparo enemigo estrictamente horizontal hacia la izquierda (vy = 0)
+            const b = this.enemyBullets.create(enemy.x - 22, enemy.y, 'bullet_enemy');
+            const speed = 290 + this.stageConfig.level * 35;
+            b.setVelocity(-speed, 0);
+        }
+
+        fireBossPattern(boss) {
+            // Salva de proyectiles estrictamente horizontales en múltiples alturas
+            const isFullBoss = this.stageConfig.isAct3FullBoss;
+            const offsetsY = isFullBoss ? [-52, -26, 0, 26, 52] : [-30, 0, 30];
+            const speed = 320 + this.stageConfig.level * 30;
+
+            offsetsY.forEach(offY => {
+                const b = this.enemyBullets.create(boss.x - 50, boss.y + offY, 'bullet_enemy');
+                b.setScale(1.35);
+                b.setVelocity(-speed, 0);
+            });
+        }
+
+        updateHUD() {
+            document.getElementById('hud-ship-name').textContent = this.shipConfig.name;
+            document.getElementById('hud-level-title').textContent = this.stageConfig.title;
+            document.getElementById('hud-level-subtitle').textContent = this.stageConfig.subtitle;
+            document.getElementById('hud-score').textContent = String(GameState.currentScore).padStart(6, '0');
+            document.getElementById('hud-boost-count').textContent = this.boostCount;
+            document.getElementById('hud-bomb-count').textContent = this.bombCount;
+
+            // Vidas / Escudos
+            const livesEl = document.getElementById('hud-lives');
+            livesEl.innerHTML = '';
+            for (let i = 0; i < this.shipConfig.maxLives; i++) {
+                const span = document.createElement('span');
+                span.textContent = i < this.lives ? '🛡️' : '🖤';
+                span.className = 'text-sm';
+                livesEl.appendChild(span);
+            }
+
+            // Progreso hacia el jefe
+            const pct = this.bossSpawned
+                ? 100
+                : Math.min(100, Math.round((this.enemiesDefeated / this.stageConfig.enemyKillsNeeded) * 100));
+            document.getElementById('hud-wave-bar').style.width = `${pct}%`;
+        }
+
+        updateBossHUD() {
+            const pct = Math.max(0, Math.round((this.bossHp / this.bossMaxHp) * 100));
+            document.getElementById('boss-hp-bar').style.width = `${pct}%`;
+            document.getElementById('boss-hp-text').textContent = `${pct}%`;
+        }
+
+        completeCurrentStage() {
+            this.isStageEnded = true;
+            this.spawnTimer.remove(false);
+            if (this.obstacleTimer) this.obstacleTimer.remove(false);
+
+            const stageIdx = GameState.selectedStageIndex;
+            const newlyUnlocked = GameState.checkUnlocks(GameState.currentScore, stageIdx);
+            const isCampaignComplete = stageIdx === CAMPAIGN_STAGES.length - 1;
+
+            document.getElementById('end-icon').textContent = isCampaignComplete ? '👑' : '🏆';
+            document.getElementById('end-title').textContent = isCampaignComplete
+                ? '¡CAMPAÑA STARFALL COMPLETADA!'
+                : `${this.stageConfig.title} SUPERADO`;
+            document.getElementById('end-subtitle').textContent = isCampaignComplete
+                ? 'Has destruido al Overlord Starfall en el Nivel 3 Acto 3 y liberado la galaxia.'
+                : `Has derrotado a ${this.stageConfig.bossName}. Prepárate para el siguiente sector.`;
+
+            document.getElementById('end-score').textContent = GameState.currentScore.toLocaleString();
+            document.getElementById('end-highscore').textContent = GameState.highScore.toLocaleString();
+
+            const unlockBanner = document.getElementById('end-unlock-banner');
+            if (newlyUnlocked) unlockBanner.classList.remove('hidden');
+            else unlockBanner.classList.add('hidden');
+
+            const btnNext = document.getElementById('btn-end-next');
+            if (isCampaignComplete) {
+                btnNext.textContent = 'JUGAR DE NUEVO ▶';
+                btnNext.onclick = () => {
+                    GameState.selectedStageIndex = 0;
+                    GameState.currentScore = 0;
+                    startGameplay();
+                };
+            } else {
+                btnNext.textContent = 'SIGUIENTE ACTO ▶';
+                btnNext.onclick = () => {
+                    GameState.selectedStageIndex = stageIdx + 1;
+                    startGameplay();
+                };
+            }
+
+            document.getElementById('end-modal').classList.remove('hidden');
+        }
+
+        triggerGameOver() {
+            this.isStageEnded = true;
+            this.spawnTimer.remove(false);
+            if (this.obstacleTimer) this.obstacleTimer.remove(false);
+            const newlyUnlocked = GameState.checkUnlocks(GameState.currentScore, -1);
+
+            document.getElementById('end-icon').textContent = '💥';
+            document.getElementById('end-title').textContent = 'NAVE DESTRUIDA';
+            document.getElementById('end-subtitle').textContent = 'Tus escudos han caído en combate. Vuelve a intentarlo o cambia de nave.';
+            document.getElementById('end-score').textContent = GameState.currentScore.toLocaleString();
+            document.getElementById('end-highscore').textContent = GameState.highScore.toLocaleString();
+
+            const unlockBanner = document.getElementById('end-unlock-banner');
+            if (newlyUnlocked) unlockBanner.classList.remove('hidden');
+            else unlockBanner.classList.add('hidden');
+
+            const btnNext = document.getElementById('btn-end-next');
+            btnNext.textContent = 'REINTENTAR SECTOR ↻';
+            btnNext.onclick = () => {
+                GameState.currentScore = 0;
+                startGameplay();
+            };
+
+            document.getElementById('end-modal').classList.remove('hidden');
+        }
+    }
+
+    /**
+     * =========================================================================
+     * GESTIÓN DE INTERFAZ DE MENÚS (HANGAR, NIVELES Y TRANSICIONES)
+     * =========================================================================
+     */
+    let phaserGame = null;
+
+    function renderMainMenu() {
+        document.getElementById('menu-high-score').textContent = GameState.highScore.toLocaleString();
+
+        // 1. Renderizar tarjetas de naves
+        const shipsGrid = document.getElementById('ships-grid');
+        shipsGrid.innerHTML = '';
+
+        SHIPS_CATALOG.forEach(ship => {
+            const isUnlocked = GameState.unlockedShips.includes(ship.id);
+            const isSelected = GameState.selectedShipId === ship.id;
+
+            const card = document.createElement('div');
+            card.className = `rounded-xl p-3.5 border transition cursor-pointer flex flex-col justify-between ${
+                !isUnlocked
+                    ? 'bg-slate-950/60 border-slate-800 opacity-65'
+                    : isSelected
+                        ? 'bg-cyan-950/50 border-cyan-400 neon-border'
+                        : 'bg-slate-950/80 border-slate-700 hover:border-cyan-500/60'
+            }`;
+
+            card.innerHTML = `
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-bold text-sm ${isSelected ? 'text-cyan-300' : 'text-white'}">${ship.name}</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full ${
+                            isUnlocked ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'
+                        }">
+                            ${isUnlocked ? (isSelected ? 'EQUIPADA' : 'LISTA') : '🔒 BLOQUEADA'}
+                        </span>
+                    </div>
+                    <div class="text-[11px] text-indigo-300 font-medium mb-2">${ship.role}</div>
+                    <div class="text-[11px] text-slate-300 bg-slate-900/90 rounded-lg px-2.5 py-1.5 mb-2">
+                        ${ship.statsText}
+                    </div>
+                </div>
+                <div class="text-[10px] ${isUnlocked ? 'text-slate-400' : 'text-amber-400 font-semibold'}">
+                    ${isUnlocked ? '✓ Desbloqueada' : `Requisito: ${ship.unlockRequirement}`}
+                </div>
+            `;
+
+            card.onclick = () => {
+                if (!isUnlocked) {
+                    document.getElementById('menu-message').textContent = `🔒 Nave bloqueada: ${ship.unlockRequirement}`;
+                    return;
+                }
+                GameState.selectedShipId = ship.id;
+                GameState.save();
+                document.getElementById('menu-message').textContent = `🚀 Nave seleccionada: ${ship.name} (${ship.role})`;
+                renderMainMenu();
+            };
+
+            shipsGrid.appendChild(card);
+        });
+
+        // 2. Renderizar selector de Nivel y Acto
+        const levelsGrid = document.getElementById('levels-grid');
+        levelsGrid.innerHTML = '';
+
+        CAMPAIGN_STAGES.forEach((stage, idx) => {
+            const isAvailable = idx <= GameState.maxStageUnlocked;
+            const isSelected = GameState.selectedStageIndex === idx;
+
+            const btn = document.createElement('button');
+            btn.className = `rounded-xl p-2.5 border text-left transition cursor-pointer ${
+                !isAvailable
+                    ? 'bg-slate-950/50 border-slate-800 text-slate-500 opacity-60'
+                    : isSelected
+                        ? 'bg-indigo-950/70 border-amber-400 neon-gold text-white'
+                        : 'bg-slate-950/80 border-slate-700 hover:border-indigo-400 text-slate-200'
+            }`;
+
+            btn.innerHTML = `
+                <div class="flex items-center justify-between">
+                    <span class="font-retro text-[9px] ${isSelected ? 'text-amber-300' : 'text-cyan-300'}">N${stage.level} • ACTO ${stage.act}</span>
+                    <span class="text-xs">${!isAvailable ? '🔒' : (stage.isAct3FullBoss ? '👑' : '⚔️')}</span>
+                </div>
+                <div class="text-[11px] font-semibold truncate mt-1">${stage.subtitle}</div>
+            `;
+
+            btn.onclick = () => {
+                if (!isAvailable) {
+                    document.getElementById('menu-message').textContent = '🔒 Completa los actos anteriores para desbloquear este sector.';
+                    return;
+                }
+                GameState.selectedStageIndex = idx;
+                document.getElementById('menu-message').textContent = `🗺️ Sector seleccionado: ${stage.title} - ${stage.subtitle}`;
+                renderMainMenu();
+            };
+
+            levelsGrid.appendChild(btn);
+        });
+    }
+
+    function startGameplay() {
+        sfx.init();
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('end-modal').classList.add('hidden');
+        document.getElementById('boss-hud').classList.add('hidden');
+        document.getElementById('hud-overlay').classList.remove('hidden');
+
+        if (!phaserGame) {
+            phaserGame = new Phaser.Game({
+                type: Phaser.AUTO,
+                parent: 'game-container',
+                width: window.innerWidth,
+                height: window.innerHeight,
+                backgroundColor: '#050816',
+                physics: {
+                    default: 'arcade',
+                    arcade: { debug: false }
+                },
+                scale: {
+                    mode: Phaser.Scale.RESIZE,
+                    autoCenter: Phaser.Scale.CENTER_BOTH
+                },
+                scene: [StarfallScene]
+            });
+        } else {
+            phaserGame.scene.stop('StarfallScene');
+            phaserGame.scene.start('StarfallScene');
+        }
+    }
+
+    function returnToMenu() {
+        if (phaserGame && phaserGame.scene.isActive('StarfallScene')) {
+            phaserGame.scene.stop('StarfallScene');
+        }
+        document.getElementById('hud-overlay').classList.add('hidden');
+        document.getElementById('end-modal').classList.add('hidden');
+        document.getElementById('boss-hud').classList.add('hidden');
+        document.getElementById('main-menu').classList.remove('hidden');
+        renderMainMenu();
+    }
+
+    // Eventos de botones globales
+    document.getElementById('btn-start-game').onclick = () => {
+        GameState.currentScore = 0;
+        startGameplay();
+    };
+    document.getElementById('btn-pause').onclick = () => returnToMenu();
+    document.getElementById('btn-end-menu').onclick = () => returnToMenu();
+
+    // Inicializar menú al cargar la ventana
+    window.onload = () => {
+        renderMainMenu();
+    };
+    </script>
+</body>
+</html>

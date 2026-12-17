@@ -1,0 +1,1 @@
+La Paz Bolivia 18/5/2031: la guerra ha estallado gracias a conflictos con paises vecinos fuiste uno de lo seleccionados para defender la nacion junto a un gran grupo de soldados jovenes , te enviaron a una base ,militar donde los instructores eran veteranos de guerra , ya terminado el entrenamiento te enviaron al frente con tu escuadron para defender las lineas aliadas. 

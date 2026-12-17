@@ -1,0 +1,2711 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sin Novedad al Frente — La Paz 2031</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: #07090c;
+      color: #e4e6eb;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+    #game-container {
+      position: relative;
+      width: 1280px;
+      height: 720px;
+      box-shadow: 0 0 50px rgba(0,0,0,0.95);
+      border: 2px solid #2b303a;
+      background: #0f1319;
+      overflow: hidden;
+    }
+
+    /* FONDO ANIMADO DEL MENÚ */
+    .menu-bg-effects {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 75% 25%, rgba(201, 74, 56, 0.22), transparent 50%),
+        radial-gradient(circle at 20% 80%, rgba(229, 169, 60, 0.14), transparent 55%),
+        linear-gradient(160deg, #0b0e14 0%, #171c26 55%, #261412 100%);
+      z-index: 0;
+    }
+    .scanlines {
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255,255,255,0.02) 0px,
+        rgba(255,255,255,0.02) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: rgba(10, 12, 16, 0.94);
+      z-index: 20;
+      padding: 28px 40px;
+      text-align: center;
+    }
+    .hidden { display: none !important; }
+
+    /* MENÚ PRINCIPAL */
+    #menu-overlay {
+      background: transparent;
+      justify-content: space-between;
+      padding: 34px 54px;
+    }
+    .menu-header {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 1px solid rgba(229, 169, 60, 0.28);
+      padding-bottom: 16px;
+    }
+    .title-block { text-align: left; }
+    .badge-top {
+      display: inline-block;
+      background: rgba(201, 74, 56, 0.25);
+      border: 1px solid #c94a38;
+      color: #fca5a5;
+      font-size: 11px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      padding: 4px 10px;
+      border-radius: 3px;
+      margin-bottom: 8px;
+    }
+    h1 {
+      font-size: 48px;
+      letter-spacing: 3px;
+      color: #e5a93c;
+      text-transform: uppercase;
+      text-shadow: 0 4px 22px rgba(229,169,60,0.35);
+      line-height: 1.05;
+    }
+    .subtitle {
+      font-size: 14px;
+      color: #9aa5b4;
+      letter-spacing: 2.5px;
+      margin-top: 6px;
+    }
+    .status-panel {
+      text-align: right;
+      background: rgba(15, 19, 26, 0.85);
+      border: 1px solid #323946;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.6;
+    }
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      background: #22c55e;
+      border-radius: 50%;
+      margin-right: 6px;
+      box-shadow: 0 0 8px #22c55e;
+    }
+
+    .menu-main {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 28px;
+      align-items: stretch;
+      margin: 18px 0;
+      flex: 1;
+    }
+    .menu-nav {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: rgba(16, 20, 28, 0.9);
+      border: 1px solid #2e3644;
+      border-radius: 8px;
+      padding: 18px;
+    }
+    .tab-buttons { display: flex; flex-direction: column; gap: 10px; }
+    .tab-btn {
+      background: #1a202c;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      padding: 12px 16px;
+      text-align: left;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+    .tab-btn:hover { background: #252e3f; border-color: #e5a93c; }
+    .tab-btn.active {
+      background: rgba(229, 169, 60, 0.16);
+      border-color: #e5a93c;
+      color: #fde047;
+    }
+
+    .difficulty-box {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid #2e3644;
+      text-align: left;
+    }
+    .difficulty-box label {
+      display: block;
+      font-size: 11px;
+      letter-spacing: 1.5px;
+      color: #94a3b8;
+      margin-bottom: 8px;
+      font-weight: bold;
+    }
+    .diff-options {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .diff-btn {
+      background: #141820;
+      border: 1px solid #334155;
+      color: #94a3b8;
+      padding: 7px 4px;
+      font-size: 11.5px;
+      font-weight: bold;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .diff-btn.active {
+      background: #c94a38;
+      border-color: #f87171;
+      color: #fff;
+    }
+
+    .menu-content-card {
+      background: rgba(16, 20, 28, 0.92);
+      border: 1px solid #2e3644;
+      border-radius: 8px;
+      padding: 24px 28px;
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .tab-panel { display: none; height: 100%; }
+    .tab-panel.active { display: flex; flex-direction: column; justify-content: space-between; }
+
+    .lore-box {
+      background: rgba(25, 30, 38, 0.92);
+      border-left: 4px solid #c94a38;
+      padding: 16px 20px;
+      font-size: 15px;
+      line-height: 1.65;
+      color: #d1d6df;
+      border-radius: 0 6px 6px 0;
+    }
+    .mission-objectives {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+    }
+    .obj-item {
+      background: #131720;
+      border: 1px solid #2b3340;
+      padding: 12px;
+      border-radius: 6px;
+    }
+    .obj-item h5 { color: #e5a93c; font-size: 12px; margin-bottom: 4px; letter-spacing: 1px; }
+    .obj-item p { font-size: 12px; color: #9ca3af; line-height: 1.4; }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px 22px;
+      background: rgba(18, 22, 28, 0.96);
+      border: 1px solid #323946;
+      padding: 16px 20px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+    .controls-grid span b { color: #e5a93c; }
+
+    .arsenal-preview-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .weapon-preview-card {
+      background: #141922;
+      border: 1px solid #2f3846;
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+    .weapon-preview-card h5 { color: #fde047; font-size: 13px; margin-bottom: 4px; }
+    .weapon-preview-card p { font-size: 11.5px; color: #94a3b8; line-height: 1.4; }
+
+    .menu-footer {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      padding-top: 14px;
+    }
+    .footer-hint { font-size: 12.5px; color: #94a3b8; }
+
+    button.btn {
+      background: linear-gradient(180deg, #dc533f 0%, #b83b2a 100%);
+      color: #fff;
+      border: 1px solid #f87171;
+      padding: 14px 32px;
+      font-size: 15px;
+      font-weight: bold;
+      letter-spacing: 1.8px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: transform 0.12s, box-shadow 0.2s;
+      box-shadow: 0 4px 18px rgba(201, 74, 56, 0.45);
+      margin: 0 8px;
+    }
+    button.btn:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(224, 86, 67, 0.65); }
+    button.btn-success {
+      background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+      border-color: #86efac;
+      box-shadow: 0 4px 18px rgba(34, 197, 94, 0.4);
+    }
+    button.btn-success:hover { box-shadow: 0 6px 24px rgba(34, 197, 94, 0.65); }
+    button.btn-secondary {
+      background: #374151;
+      border-color: #6b7280;
+      box-shadow: none;
+    }
+    button.btn-secondary:hover { background: #4b5563; box-shadow: none; }
+
+    /* PANTALLA DE CARGA */
+    #loading-overlay {
+      background: radial-gradient(circle at center, #161c26 0%, #090b0f 100%);
+      z-index: 30;
+    }
+    .loading-box {
+      width: 680px;
+      background: rgba(17, 22, 30, 0.95);
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 32px 36px;
+      box-shadow: 0 0 40px rgba(0,0,0,0.85);
+    }
+    .loading-title {
+      font-size: 24px;
+      letter-spacing: 3px;
+      color: #e5a93c;
+      font-weight: bold;
+      margin-bottom: 6px;
+    }
+    .loading-sub {
+      font-size: 12.5px;
+      color: #94a3b8;
+      letter-spacing: 1.5px;
+      margin-bottom: 24px;
+    }
+    .progress-track {
+      width: 100%;
+      height: 18px;
+      background: #0b0e14;
+      border: 1px solid #475569;
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #c94a38, #e5a93c);
+      transition: width 0.12s ease-out;
+    }
+    .loading-status-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-bottom: 18px;
+    }
+    .loading-tip {
+      font-size: 12.5px;
+      color: #fde047;
+      background: rgba(229, 169, 60, 0.08);
+      border-left: 3px solid #e5a93c;
+      padding: 10px 14px;
+      text-align: left;
+    }
+
+    /* PANTALLA DE NIVEL COMPLETADO (PANTALLA DE CARGA ENTRE NIVELES) */
+    #level-complete-overlay {
+      background: radial-gradient(circle at center, #1a2433 0%, #080a0f 100%);
+      z-index: 35;
+    }
+    .level-complete-card {
+      width: 780px;
+      background: rgba(16, 21, 29, 0.96);
+      border: 2px solid #e5a93c;
+      border-radius: 10px;
+      padding: 36px 42px;
+      box-shadow: 0 0 50px rgba(229, 169, 60, 0.25);
+    }
+    .level-complete-phrase {
+      font-size: 36px;
+      font-weight: 800;
+      color: #fde047;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin: 14px 0 18px;
+      text-shadow: 0 4px 20px rgba(253, 224, 71, 0.35);
+    }
+    .level-stats-bar {
+      display: flex;
+      justify-content: space-around;
+      background: #111620;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 14px;
+      margin-bottom: 26px;
+      font-size: 13.5px;
+      color: #cbd5e1;
+    }
+    .level-stats-bar b { color: #e5a93c; font-size: 16px; display: block; margin-top: 2px; }
+    .level-actions-row {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    /* MODAL INVENTARIO */
+    #inventory-modal {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      width: 880px;
+      max-height: 640px;
+      background: rgba(16, 20, 26, 0.98);
+      border: 2px solid #e5a93c;
+      border-radius: 8px;
+      padding: 20px 24px;
+      z-index: 25;
+      box-shadow: 0 0 35px rgba(0,0,0,0.92);
+    }
+    .inv-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #2e3642;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .inv-columns {
+      display: grid;
+      grid-template-columns: 1.25fr 0.95fr;
+      gap: 18px;
+    }
+    #weapons-upgrade-list {
+      max-height: 490px;
+      overflow-y: auto;
+      padding-right: 6px;
+    }
+    .inv-card {
+      background: #1d232c;
+      border: 1px solid #323b49;
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 9px;
+    }
+    .inv-card h4 { color: #e5a93c; margin-bottom: 4px; font-size: 13.5px; }
+    .inv-card p { font-size: 12px; color: #b8c1ce; margin-bottom: 6px; }
+    .small-btn {
+      background: #2f6f4e;
+      color: #fff;
+      border: none;
+      padding: 6px 10px;
+      border-radius: 4px;
+      font-size: 11.5px;
+      cursor: pointer;
+      margin-right: 6px;
+      margin-top: 2px;
+    }
+    .small-btn:disabled { background: #3a404a; color: #7b8494; cursor: not-allowed; }
+    .dogtag-list {
+      max-height: 210px;
+      overflow-y: auto;
+      font-size: 12.5px;
+      color: #cbd5e1;
+    }
+    .dogtag-item {
+      padding: 6px 8px;
+      background: #14181f;
+      border-left: 3px solid #60a5fa;
+      margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+<div id="game-container">
+  <!-- MENÚ PRINCIPAL -->
+  <div id="menu-overlay" class="overlay">
+    <div class="menu-bg-effects"></div>
+    <div class="scanlines"></div>
+
+    <div class="menu-header">
+      <div class="title-block">
+        <div class="badge-top">OPERACIÓN ILLIMANI • CAMPAÑA DE 4 SECTORES</div>
+        <h1>Sin Novedad al Frente</h1>
+        <div class="subtitle">LA PAZ, BOLIVIA — 18 DE MAYO DE 2031</div>
+      </div>
+      <div class="status-panel">
+        <div><span class="status-dot"></span><b>ESTADO DEL FRENTE:</b> ACTIVO</div>
+        <div><b>SECTORES:</b> 4 Niveles Progresivos</div>
+        <div><b>ARSENAL:</b> 6 Armas Tácticas + Granadas</div>
+      </div>
+    </div>
+
+    <div class="menu-main">
+      <div class="menu-nav">
+        <div class="tab-buttons">
+          <button class="tab-btn active" data-tab="tab-lore">01. INFORME DE MISIÓN</button>
+          <button class="tab-btn" data-tab="tab-controls">02. CONTROLES TÁCTICOS</button>
+          <button class="tab-btn" data-tab="tab-arsenal">03. ARSENAL (6 ARMAS)</button>
+        </div>
+
+        <div class="difficulty-box">
+          <label>INTENSIDAD DE COMBATE</label>
+          <div class="diff-options">
+            <button class="diff-btn" data-diff="easy">RECLUTA</button>
+            <button class="diff-btn active" data-diff="normal">VETERANO</button>
+            <button class="diff-btn" data-diff="hard">FRENTE REAL</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="menu-content-card">
+        <div id="tab-lore" class="tab-panel active">
+          <div>
+            <h3 style="color:#e5a93c; margin-bottom:12px; letter-spacing:1.5px;">SITUACIÓN ESTRATÉGICA</h3>
+            <div class="lore-box">
+              La guerra ha estallado tras conflictos con países vecinos. Avanza por <b>4 sectores urbanos de La Paz</b> cada vez más fortificados. Despeja casas tomadas, supera barricadas de altura, elimina a las escuadras enemigas y alcanza la <b>Zona de Extracción</b> al final de cada sector para avanzar al siguiente nivel.
+            </div>
+          </div>
+          <div class="mission-objectives">
+            <div class="obj-item">
+              <h5>AVANCE POR SECTORES</h5>
+              <p>4 niveles progresivos con más casas, plataformas de salto y patrullas.</p>
+            </div>
+            <div class="obj-item">
+              <h5>SIGILO O ASALTO</h5>
+              <p>Usa cobertura agachado [C] o cuerpo a tierra [Z] para eliminaciones sigilosas [V].</p>
+            </div>
+            <div class="obj-item">
+              <h5>ZONA DE EXTRACCIÓN</h5>
+              <p>Elimina a los enemigos del sector y cruza el punto verde al final del mapa.</p>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-controls" class="tab-panel">
+          <div>
+            <h3 style="color:#e5a93c; margin-bottom:12px; letter-spacing:1.5px;">MANUAL DE OPERACIONES</h3>
+            <div class="controls-grid">
+              <span><b>A / D o Flechas:</b> Moverse lateralmente</span>
+              <span><b>W / ESPACIO:</b> Saltar obstáculos y casas</span>
+              <span><b>SHIFT:</b> Esprintar (consume energía)</span>
+              <span><b>M:</b> Avance táctico automático</span>
+              <span><b>CLIC IZQ / J:</b> Disparar arma equipada</span>
+              <span><b>R:</b> Recargar cargador</span>
+              <span><b>1 al 6:</b> Cambiar entre las 6 armas</span>
+              <span><b>H:</b> Desequipar / equipar arma</span>
+              <span><b>C:</b> Agacharse (Modo Sigilo)</span>
+              <span><b>Z / CTRL:</b> Acostarse boca arriba</span>
+              <span><b>V:</b> Asesinato sigiloso cercano</span>
+              <span><b>G:</b> Lanzar granada fragmentaria</span>
+              <span><b>Q:</b> Botiquín (+60 HP) | <b>P:</b> Pastilla (100%)</span>
+              <span><b>E:</b> Puertas / Guardar / Apoyo Mamani</span>
+              <span><b>I:</b> Abrir mochila y mejoras de armas</span>
+              <span><b>ESC:</b> Cerrar ventanas tácticas</span>
+            </div>
+          </div>
+          <div style="font-size:12.5px; color:#94a3b8;">
+            Consejo: Aprovecha los tejados y plataformas elevadas para tener ventaja de altura.
+          </div>
+        </div>
+
+        <div id="tab-arsenal" class="tab-panel">
+          <div>
+            <h3 style="color:#e5a93c; margin-bottom:12px; letter-spacing:1.5px;">ARMAMENTO DISPONIBLE EN EL FRENTE</h3>
+            <div class="arsenal-preview-grid">
+              <div class="weapon-preview-card">
+                <h5>[1] Fusil FAL-31</h5>
+                <p>Fusil estándar equilibrado. Preciso a media distancia. Cargador: 30.</p>
+              </div>
+              <div class="weapon-preview-card">
+                <h5>[2] Escopeta M870</h5>
+                <p>6 perdigones por disparo. Devastadora en interiores. Cargador: 6.</p>
+              </div>
+              <div class="weapon-preview-card">
+                <h5>[3] Pistola 9mm Silenciada</h5>
+                <p>No rompe el sigilo al disparar. Ideal para infiltración. Cargador: 15.</p>
+              </div>
+              <div class="weapon-preview-card">
+                <h5>[4] Subfusil MP5-K</h5>
+                <p>Cadencia ultrarrápida para combate urbano cerrado. Cargador: 35.</p>
+              </div>
+              <div class="weapon-preview-card">
+                <h5>[5] Francotirador M24</h5>
+                <p>Alto calibre de precisión. Elimina objetivos de un tiro. Cargador: 5.</p>
+              </div>
+              <div class="weapon-preview-card">
+                <h5>[6] Ametralladora M249</h5>
+                <p>Fuego de supresión pesado con cinta de 80 proyectiles.</p>
+              </div>
+            </div>
+          </div>
+          <div style="font-size:12.5px; color:#94a3b8;">
+            Tus mejoras de armas y suministros se conservan al pasar al siguiente nivel.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="menu-footer">
+      <div class="footer-hint">Selecciona dificultad y prepárate para despejar los 4 sectores de La Paz.</div>
+      <button class="btn" id="btn-start">DESPLEGAR EN NIVEL 1 ▶</button>
+    </div>
+  </div>
+
+  <!-- PANTALLA DE CARGA INICIAL / ENTRE SECTORES -->
+  <div id="loading-overlay" class="overlay hidden">
+    <div class="loading-box">
+      <div class="loading-title" id="loading-title-text">DESPLEGANDO EN LA PAZ</div>
+      <div class="loading-sub" id="loading-sub-text">SINCRONIZANDO DATOS TÁCTICOS Y ARMAMENTO...</div>
+      <div class="progress-track">
+        <div class="progress-fill" id="loading-bar-fill"></div>
+      </div>
+      <div class="loading-status-row">
+        <span id="loading-step-text">Inicializando motor de combate...</span>
+        <span id="loading-percent-text">0%</span>
+      </div>
+      <div class="loading-tip" id="loading-tip-text">
+        CONSEJO TÁCTICO: Usa las teclas [1] a [6] para alternar entre fusil, escopeta, pistola silenciada, subfusil, francotirador y ametralladora.
+      </div>
+    </div>
+  </div>
+
+  <!-- PANTALLA DE CARGA / VICTORIA AL COMPLETAR UN NIVEL -->
+  <div id="level-complete-overlay" class="overlay hidden">
+    <div class="level-complete-card">
+      <div class="badge-top" id="lvl-complete-badge">SECTOR DESPEJADO • EXTRACCIÓN COMPLETADA</div>
+      <div class="level-complete-phrase">felicitaciones sobreviviste, por ahora...</div>
+      <p style="color:#94a3b8; font-size:14px; margin-bottom:20px;" id="lvl-complete-desc">
+        Has asegurado este sector urbano, pero las fuerzas enemigas se reagrupan más adelante con mayor potencia de fuego.
+      </p>
+
+      <div class="level-stats-bar">
+        <div>SECTOR SUPERADO<b id="stat-level-cleared">Nivel 1</b></div>
+        <div>ENEMIGOS ABATIDOS<b id="stat-enemies-killed">0</b></div>
+        <div>PRÓXIMO DESAFÍO<b id="stat-next-level">Nivel 2</b></div>
+      </div>
+
+      <div class="level-actions-row">
+        <button class="btn btn-secondary" id="btn-lvl-restart">REINICIAR</button>
+        <button class="btn btn-success" id="btn-lvl-next">SIGUIENTE NIVEL</button>
+        <button class="btn" id="btn-lvl-menu">MENÚ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PANTALLA DE MUERTE -->
+  <div id="death-overlay" class="overlay hidden">
+    <h1 style="color:#ef4444;">HAS CAÍDO EN COMBATE</h1>
+    <div class="subtitle" id="death-sector-subtitle">LA PAZ, FRENTE CENTRAL — 18/05/2031</div>
+    <div class="lore-box" style="border-left-color:#ef4444; text-align:center; font-size:17px; max-width:740px; margin:20px 0;">
+      <b>Causa de la muerte:</b><br/>
+      <span id="death-reason-text" style="color:#fca5a5;">Impacto de proyectil en combate.</span>
+      <p style="font-size:13px; color:#9ca3af; margin-top:10px;">
+        Tu equipamiento, mejoras y accesorios se mantienen al reiniciar en el último punto de guardado.
+      </p>
+    </div>
+    <div>
+      <button class="btn" id="btn-restart">REINICIAR</button>
+      <button class="btn btn-secondary" id="btn-menu">SALIR AL MENÚ</button>
+    </div>
+  </div>
+
+  <!-- INVENTARIO, MEJORAS Y COLGANTES -->
+  <div id="inventory-modal" class="hidden">
+    <div class="inv-header">
+      <h3 style="color:#e5a93c;">MOCHILA TÁCTICA, ARSENAL (6 ARMAS) Y COLGANTES</h3>
+      <button class="small-btn" style="background:#c94a38;" id="btn-close-inv">CERRAR [I / ESC]</button>
+    </div>
+    <div class="inv-columns">
+      <div>
+        <h4 style="margin-bottom:8px; color:#93c5fd;">ARMAMENTO Y MODIFICACIONES</h4>
+        <div id="weapons-upgrade-list"></div>
+      </div>
+      <div>
+        <h4 style="margin-bottom:8px; color:#93c5fd;">SUMINISTROS MÉDICOS E INVENTARIO</h4>
+        <div class="inv-card">
+          <p>Botiquines (+60 HP): <b id="inv-medkits">0</b> | Pastillas (100% HP): <b id="inv-pills">0</b></p>
+          <p>Granadas: <b id="inv-grenades">0</b> | Piezas Mejora: <b id="inv-parts">0</b> | Accesorios: <b id="inv-mods">0</b></p>
+          <button class="small-btn" id="btn-use-medkit">Curar con Botiquín (+60 HP) [Q]</button>
+          <button class="small-btn" id="btn-use-pill" style="background:#2563eb;">Curar Todo con Pastilla (100%) [P]</button>
+        </div>
+        <h4 style="margin:10px 0 6px; color:#93c5fd;">COLGANTES DE ALIADOS CAÍDOS</h4>
+        <div class="dogtag-list" id="dogtag-list">
+          <div style="color:#6b7280;">Aún no has recogido colgantes de identificación.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let selectedDifficulty = 'normal';
+let currentLevelIndex = 0;
+
+const DIFFICULTY_CONFIG = {
+  easy:   { enemyDmg: 12, enemyHp: 70,  playerHp: 240, label: 'Recluta' },
+  normal: { enemyDmg: 20, enemyHp: 90,  playerHp: 200, label: 'Veterano' },
+  hard:   { enemyDmg: 30, enemyHp: 120, playerHp: 170, label: 'Frente Real' }
+};
+
+/* =========================================
+   CONFIGURACIÓN PROGRESIVA DE NIVELES (1 AL 4)
+   ========================================= */
+const LEVELS_CONFIG = [
+  {
+    levelNum: 1,
+    name: 'NIVEL 1 — SECTOR EL PRADO',
+    worldWidth: 4200,
+    skyTop: 0x141821,
+    skyBottom: 0x542619,
+    enemyHpMult: 1.0,
+    enemyDmgMult: 1.0,
+    enemyFireMult: 1.0,
+    buildings: [
+      { x: 680, w: 460, h: 290, floors: 2 },
+      { x: 1620, w: 520, h: 310, floors: 2 },
+      { x: 2680, w: 500, h: 300, floors: 2 },
+      { x: 3560, w: 480, h: 320, floors: 2 }
+    ],
+    jumps: [
+      { x: 330, y: 588, w: 68, h: 44 },
+      { x: 520, y: 578, w: 90, h: 64 },
+      { x: 1260, y: 582, w: 115, h: 56 },
+      { x: 1440, y: 548, w: 92, h: 20 },
+      { x: 2260, y: 584, w: 105, h: 52 },
+      { x: 2450, y: 544, w: 100, h: 20 },
+      { x: 3260, y: 580, w: 112, h: 60 }
+    ],
+    checkpoints: [260, 1340, 2340, 3360],
+    allies: [760, 1180, 1750, 2380, 2850, 3450],
+    enemies: [
+      { x: 920, y: 576, type: 'rifle' },
+      { x: 1090, y: 576, type: 'shotgun' },
+      { x: 1380, y: 576, type: 'smg' },
+      { x: 1690, y: 576, type: 'rifle' },
+      { x: 1920, y: 576, type: 'sniper' },
+      { x: 2120, y: 576, type: 'shotgun' },
+      { x: 2480, y: 576, type: 'rifle' },
+      { x: 2740, y: 576, type: 'smg' },
+      { x: 2980, y: 576, type: 'rifle' },
+      { x: 3180, y: 576, type: 'shotgun' },
+      { x: 3580, y: 576, type: 'sniper' },
+      { x: 3760, y: 576, type: 'rifle' },
+      { x: 3920, y: 576, type: 'smg' }
+    ]
+  },
+  {
+    levelNum: 2,
+    name: 'NIVEL 2 — AVENIDA ARCE',
+    worldWidth: 4900,
+    skyTop: 0x181326,
+    skyBottom: 0x6b271a,
+    enemyHpMult: 1.2,
+    enemyDmgMult: 1.15,
+    enemyFireMult: 0.9,
+    buildings: [
+      { x: 640, w: 480, h: 310, floors: 2 },
+      { x: 1460, w: 540, h: 340, floors: 3 },
+      { x: 2380, w: 500, h: 320, floors: 2 },
+      { x: 3280, w: 560, h: 350, floors: 3 },
+      { x: 4160, w: 500, h: 330, floors: 2 }
+    ],
+    jumps: [
+      { x: 340, y: 586, w: 72, h: 48 },
+      { x: 480, y: 542, w: 88, h: 20 },
+      { x: 1200, y: 582, w: 95, h: 56 },
+      { x: 1320, y: 515, w: 95, h: 20 },
+      { x: 2080, y: 580, w: 100, h: 60 },
+      { x: 2220, y: 525, w: 90, h: 20 },
+      { x: 2980, y: 582, w: 105, h: 56 },
+      { x: 3120, y: 510, w: 95, h: 20 },
+      { x: 3920, y: 578, w: 110, h: 64 },
+      { x: 4030, y: 500, w: 85, h: 20 }
+    ],
+    checkpoints: [260, 1360, 2260, 3160, 4050],
+    allies: [740, 1520, 2450, 3360, 4220],
+    enemies: [
+      { x: 860, y: 576, type: 'rifle' },
+      { x: 1040, y: 420, type: 'sniper' },
+      { x: 1320, y: 480, type: 'rifle' },
+      { x: 1620, y: 576, type: 'shotgun' },
+      { x: 1840, y: 410, type: 'smg' },
+      { x: 1960, y: 576, type: 'rifle' },
+      { x: 2220, y: 490, type: 'sniper' },
+      { x: 2540, y: 576, type: 'shotgun' },
+      { x: 2790, y: 576, type: 'lmg' },
+      { x: 3120, y: 475, type: 'rifle' },
+      { x: 3440, y: 576, type: 'smg' },
+      { x: 3680, y: 405, type: 'sniper' },
+      { x: 3810, y: 576, type: 'shotgun' },
+      { x: 4030, y: 465, type: 'rifle' },
+      { x: 4320, y: 576, type: 'lmg' },
+      { x: 4510, y: 576, type: 'sniper' },
+      { x: 4620, y: 576, type: 'smg' }
+    ]
+  },
+  {
+    levelNum: 3,
+    name: 'NIVEL 3 — MIRAFLORES NORTE',
+    worldWidth: 5500,
+    skyTop: 0x1d1118,
+    skyBottom: 0x7c2d12,
+    enemyHpMult: 1.4,
+    enemyDmgMult: 1.3,
+    enemyFireMult: 0.82,
+    buildings: [
+      { x: 600, w: 480, h: 330, floors: 3 },
+      { x: 1380, w: 520, h: 350, floors: 3 },
+      { x: 2220, w: 540, h: 340, floors: 3 },
+      { x: 3080, w: 500, h: 360, floors: 3 },
+      { x: 3920, w: 540, h: 340, floors: 3 },
+      { x: 4760, w: 520, h: 360, floors: 3 }
+    ],
+    jumps: [
+      { x: 330, y: 584, w: 75, h: 52 },
+      { x: 460, y: 518, w: 90, h: 20 },
+      { x: 1140, y: 580, w: 90, h: 60 },
+      { x: 1260, y: 505, w: 90, h: 20 },
+      { x: 1960, y: 578, w: 95, h: 64 },
+      { x: 2090, y: 495, w: 90, h: 20 },
+      { x: 2820, y: 580, w: 100, h: 60 },
+      { x: 2950, y: 490, w: 90, h: 20 },
+      { x: 3660, y: 578, w: 100, h: 64 },
+      { x: 3790, y: 495, w: 90, h: 20 },
+      { x: 4520, y: 576, w: 105, h: 68 },
+      { x: 4640, y: 485, w: 90, h: 20 }
+    ],
+    checkpoints: [260, 1280, 2110, 2970, 3810, 4660],
+    allies: [700, 1460, 2320, 3160, 4020, 4840],
+    enemies: [
+      { x: 820, y: 576, type: 'smg' },
+      { x: 990, y: 410, type: 'sniper' },
+      { x: 1260, y: 470, type: 'rifle' },
+      { x: 1560, y: 576, type: 'shotgun' },
+      { x: 1790, y: 395, type: 'lmg' },
+      { x: 1870, y: 576, type: 'rifle' },
+      { x: 2090, y: 460, type: 'sniper' },
+      { x: 2420, y: 576, type: 'lmg' },
+      { x: 2660, y: 400, type: 'smg' },
+      { x: 2950, y: 455, type: 'sniper' },
+      { x: 3260, y: 576, type: 'shotgun' },
+      { x: 3480, y: 390, type: 'rifle' },
+      { x: 3550, y: 576, type: 'lmg' },
+      { x: 3790, y: 460, type: 'sniper' },
+      { x: 4120, y: 576, type: 'smg' },
+      { x: 4360, y: 400, type: 'lmg' },
+      { x: 4640, y: 450, type: 'sniper' },
+      { x: 4920, y: 576, type: 'lmg' },
+      { x: 5110, y: 390, type: 'sniper' },
+      { x: 5210, y: 576, type: 'shotgun' }
+    ]
+  },
+  {
+    levelNum: 4,
+    name: 'NIVEL 4 — ALTO SOPOCACHI (ASALTO FINAL)',
+    worldWidth: 6200,
+    skyTop: 0x1a0b0e,
+    skyBottom: 0x991b1b,
+    enemyHpMult: 1.65,
+    enemyDmgMult: 1.45,
+    enemyFireMult: 0.74,
+    buildings: [
+      { x: 580, w: 500, h: 350, floors: 3 },
+      { x: 1360, w: 540, h: 360, floors: 3 },
+      { x: 2180, w: 520, h: 350, floors: 3 },
+      { x: 3000, w: 560, h: 370, floors: 3 },
+      { x: 3860, w: 540, h: 360, floors: 3 },
+      { x: 4680, w: 520, h: 370, floors: 3 },
+      { x: 5460, w: 520, h: 380, floors: 3 }
+    ],
+    jumps: [
+      { x: 330, y: 582, w: 78, h: 56 },
+      { x: 450, y: 505, w: 90, h: 20 },
+      { x: 1130, y: 578, w: 95, h: 64 },
+      { x: 1245, y: 490, w: 90, h: 20 },
+      { x: 1950, y: 576, w: 95, h: 68 },
+      { x: 2065, y: 485, w: 90, h: 20 },
+      { x: 2760, y: 578, w: 100, h: 64 },
+      { x: 2880, y: 480, w: 90, h: 20 },
+      { x: 3620, y: 576, w: 100, h: 68 },
+      { x: 3740, y: 480, w: 90, h: 20 },
+      { x: 4450, y: 576, w: 100, h: 68 },
+      { x: 4565, y: 475, w: 90, h: 20 },
+      { x: 5250, y: 576, w: 100, h: 68 },
+      { x: 5360, y: 470, w: 90, h: 20 }
+    ],
+    checkpoints: [260, 1265, 2085, 2900, 3760, 4585, 5380],
+    allies: [680, 1450, 2280, 3100, 3960, 4780, 5540],
+    enemies: [
+      { x: 780, y: 576, type: 'lmg' },
+      { x: 980, y: 395, type: 'sniper' },
+      { x: 1245, y: 455, type: 'smg' },
+      { x: 1520, y: 576, type: 'shotgun' },
+      { x: 1780, y: 385, type: 'sniper' },
+      { x: 1850, y: 576, type: 'lmg' },
+      { x: 2065, y: 450, type: 'rifle' },
+      { x: 2360, y: 576, type: 'lmg' },
+      { x: 2610, y: 395, type: 'sniper' },
+      { x: 2880, y: 445, type: 'smg' },
+      { x: 3180, y: 576, type: 'shotgun' },
+      { x: 3450, y: 380, type: 'lmg' },
+      { x: 3520, y: 576, type: 'rifle' },
+      { x: 3740, y: 445, type: 'sniper' },
+      { x: 4040, y: 576, type: 'lmg' },
+      { x: 4310, y: 385, type: 'sniper' },
+      { x: 4565, y: 440, type: 'smg' },
+      { x: 4860, y: 576, type: 'lmg' },
+      { x: 5110, y: 380, type: 'sniper' },
+      { x: 5360, y: 435, type: 'rifle' },
+      { x: 5620, y: 576, type: 'lmg' },
+      { x: 5820, y: 375, type: 'sniper' },
+      { x: 5910, y: 576, type: 'lmg' },
+      { x: 5960, y: 576, type: 'shotgun' }
+    ]
+  }
+];
+
+const DEFAULT_LOADOUT = () => ({
+  weapons: {
+    1: { id: 1, name: 'Fusil FAL-31', type: 'rifle', damage: 28, fireRate: 165, magSize: 30, mag: 30, reserve: 90, reloadTime: 1200, speed: 940, spread: 0.04, level: 1, mod: null },
+    2: { id: 2, name: 'Escopeta M870', type: 'shotgun', damage: 18, pellets: 6, fireRate: 660, magSize: 6, mag: 6, reserve: 24, reloadTime: 1500, speed: 790, spread: 0.22, level: 1, mod: null },
+    3: { id: 3, name: 'Pistola 9mm Silenciada', type: 'pistol', damage: 24, fireRate: 230, magSize: 15, mag: 15, reserve: 45, reloadTime: 900, speed: 860, spread: 0.025, level: 1, mod: 'Silenciador Táctico' },
+    4: { id: 4, name: 'Subfusil MP5-K', type: 'smg', damage: 19, fireRate: 95, magSize: 35, mag: 35, reserve: 140, reloadTime: 1100, speed: 890, spread: 0.075, level: 1, mod: null },
+    5: { id: 5, name: 'Francotirador M24', type: 'sniper', damage: 95, fireRate: 950, magSize: 5, mag: 5, reserve: 20, reloadTime: 1650, speed: 1350, spread: 0.005, level: 1, mod: 'Mira ACOG' },
+    6: { id: 6, name: 'Ametralladora M249', type: 'lmg', damage: 24, fireRate: 115, magSize: 80, mag: 80, reserve: 160, reloadTime: 2100, speed: 960, spread: 0.085, level: 1, mod: null }
+  },
+  equippedSlot: 1,
+  unarmed: false,
+  medkits: 3,
+  pills: 2,
+  grenades: 3,
+  upgradeParts: 3,
+  attachments: 2,
+  dogtags: [],
+  checkpoint: { x: 260, y: 550 }
+});
+
+let persistentState = DEFAULT_LOADOUT();
+let gameInstance = null;
+
+function cloneLoadout(src) {
+  return JSON.parse(JSON.stringify(src));
+}
+
+/* =========================================
+   ESCENA DE CARGA (BOOT / LOADING SCENE)
+   ========================================= */
+class BootScene extends Phaser.Scene {
+  constructor() {
+    super('BootScene');
+  }
+
+  create() {
+    const lvlCfg = LEVELS_CONFIG[currentLevelIndex] || LEVELS_CONFIG[0];
+    const loadingOverlay = document.getElementById('loading-overlay');
+    const titleText = document.getElementById('loading-title-text');
+    const subText = document.getElementById('loading-sub-text');
+    const barFill = document.getElementById('loading-bar-fill');
+    const stepText = document.getElementById('loading-step-text');
+    const percentText = document.getElementById('loading-percent-text');
+    const tipText = document.getElementById('loading-tip-text');
+
+    titleText.textContent = `DESPLEGANDO EN ${lvlCfg.name}`;
+    subText.textContent = 'PREPARANDO CASAS TOMADAS, OBSTÁCULOS Y ESCUADRAS ENEMIGAS...';
+
+    const tips = [
+      'CONSEJO TÁCTICO: Elimina a los enemigos y alcanza la Zona de Extracción verde al final del mapa.',
+      'CONSEJO TÁCTICO: Usa las plataformas de salto [Espacio] para alcanzar los tejados y flanquear francotiradores.',
+      'CONSEJO TÁCTICO: El Francotirador M24 [5] elimina objetivos elevados de un solo impacto.',
+      'CONSEJO TÁCTICO: Habla con el Cabo Mamani [E] cuando necesites munición y un botiquín extra.'
+    ];
+    tipText.textContent = tips[Math.floor(Math.random() * tips.length)];
+
+    loadingOverlay.classList.remove('hidden');
+    barFill.style.width = '0%';
+    percentText.textContent = '0%';
+
+    const steps = [
+      { pct: 25, msg: `Cargando sector ${lvlCfg.name}...` },
+      { pct: 50, msg: `Construyendo ${lvlCfg.buildings.length} edificaciones y barricadas de salto...` },
+      { pct: 75, msg: `Desplegando ${lvlCfg.enemies.length} combatientes hostiles...` },
+      { pct: 100, msg: '¡Sector listo para el asalto!' }
+    ];
+
+    let idx = 0;
+    this.time.addEvent({
+      delay: 210,
+      repeat: steps.length - 1,
+      callback: () => {
+        const current = steps[idx];
+        barFill.style.width = current.pct + '%';
+        percentText.textContent = current.pct + '%';
+        stepText.textContent = current.msg;
+        idx++;
+
+        if (idx >= steps.length) {
+          this.time.delayedCall(220, () => {
+            loadingOverlay.classList.add('hidden');
+            this.scene.start('FrontlineScene');
+          });
+        }
+      }
+    });
+  }
+}
+
+/* =========================================
+   ESCENA PRINCIPAL DE COMBATE
+   ========================================= */
+class FrontlineScene extends Phaser.Scene {
+  constructor() {
+    super('FrontlineScene');
+  }
+
+  init() {
+    this.isDead = false;
+    this.isLevelCompleted = false;
+    this.isPaused = false;
+    this.levelCfg = LEVELS_CONFIG[currentLevelIndex] || LEVELS_CONFIG[0];
+    this.worldWidth = this.levelCfg.worldWidth;
+    this.worldHeight = 720;
+    this.groundY = 610;
+    this.enemiesKilledInLevel = 0;
+
+    this.diffCfg = DIFFICULTY_CONFIG[selectedDifficulty] || DIFFICULTY_CONFIG.normal;
+    this.loadout = cloneLoadout(persistentState);
+
+    this.playerStats = {
+      hp: this.diffCfg.playerHp,
+      maxHp: this.diffCfg.playerHp,
+      stamina: 100,
+      maxStamina: 100,
+      stance: 'stand',
+      stealth: false,
+      reloading: false,
+      autoAdvance: false,
+      lastShot: 0,
+      shootAnimUntil: 0,
+      lastHitTime: -9999,
+      hurtFlashUntil: 0,
+      coyoteTimer: 0,
+      facing: 1,
+      buddyCooldownEnd: 0
+    };
+
+    this.allyNames = [
+      'Cabo Quispe', 'Soldado Condori', 'Sgto. Rojas', 'Soldado Choque',
+      'Cabo Vargas', 'Soldado Ticona', 'Soldado Flores', 'Cabo Huanca'
+    ];
+  }
+
+  create() {
+    this.physics.world.setBounds(0, 0, this.worldWidth, this.worldHeight);
+    this.cameras.main.setBounds(0, 0, this.worldWidth, this.worldHeight);
+
+    this.createLaPazBackdrop();
+
+    this.platforms = this.physics.add.staticGroup();
+    this.doors = this.physics.add.staticGroup();
+    this.checkpoints = this.physics.add.staticGroup();
+    this.destructibleWalls = this.physics.add.staticGroup();
+    this.bullets = this.physics.add.group({ maxSize: 280 });
+    this.grenadesGroup = this.physics.add.group();
+    this.pickups = this.physics.add.group();
+    this.enemies = this.physics.add.group();
+    this.allies = this.physics.add.group();
+
+    this.buildCityLevel();
+    this.createExtractionZone();
+    this.createPlayer(this.loadout.checkpoint.x, this.loadout.checkpoint.y);
+    this.createBuddy(390, this.groundY - 34);
+    this.spawnSquads();
+    this.createWarAtmosphere();
+    this.setupCollisions();
+    this.setupInputs();
+    this.createHUD();
+    this.setupModalButtons();
+
+    this.stabilizePlayer();
+    this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
+    this.showBanner(`${this.levelCfg.name} — Elimina a los enemigos y cruza la ZONA DE EXTRACCIÓN al final.`, '#e5a93c');
+  }
+
+  createLaPazBackdrop() {
+    const bg = this.add.graphics();
+    bg.fillGradientStyle(this.levelCfg.skyTop, this.levelCfg.skyTop, this.levelCfg.skyBottom, 0x2b120d, 1);
+    bg.fillRect(0, 0, this.worldWidth, this.worldHeight);
+
+    const illimani = this.add.graphics();
+    illimani.fillStyle(0x283244, 0.88);
+    illimani.beginPath();
+    illimani.moveTo(180, 520);
+    illimani.lineTo(520, 165);
+    illimani.lineTo(665, 245);
+    illimani.lineTo(835, 125);
+    illimani.lineTo(1055, 255);
+    illimani.lineTo(1280, 185);
+    illimani.lineTo(1640, 520);
+    illimani.closePath();
+    illimani.fillPath();
+
+    illimani.fillStyle(0xe2d4cc, 0.48);
+    illimani.beginPath();
+    illimani.moveTo(520, 165);
+    illimani.lineTo(458, 258);
+    illimani.lineTo(562, 248);
+    illimani.lineTo(665, 245);
+    illimani.lineTo(835, 125);
+    illimani.lineTo(745, 238);
+    illimani.lineTo(895, 228);
+    illimani.lineTo(1055, 255);
+    illimani.closePath();
+    illimani.fillPath();
+    illimani.setScrollFactor(0.18);
+
+    const hills = this.add.graphics();
+    hills.fillStyle(0x221c22, 0.94);
+    hills.fillRect(0, 335, this.worldWidth, 285);
+    for (let x = 35; x < this.worldWidth; x += 90) {
+      const h = 38 + (x % 75);
+      hills.fillStyle(0x4c2c24, 0.72);
+      hills.fillRect(x, 468 - h, 70, h);
+      if (x % 180 === 0) {
+        hills.fillStyle(0xf97316, 0.82);
+        hills.fillRect(x + 12, 476 - h, 10, 10);
+        hills.fillRect(x + 38, 484 - h, 10, 10);
+      }
+    }
+    hills.setScrollFactor(0.45);
+  }
+
+  buildCityLevel() {
+    const road = this.add.rectangle(this.worldWidth / 2, this.groundY + 55, this.worldWidth, 110, 0x1d2128);
+    this.physics.add.existing(road, true);
+    this.platforms.add(road);
+
+    const roadMarks = this.add.graphics();
+    roadMarks.fillStyle(0xd97706, 0.55);
+    for (let x = 20; x < this.worldWidth; x += 110) {
+      roadMarks.fillRect(x, this.groundY + 8, 55, 5);
+    }
+
+    // Construir casas y edificios configurados para este nivel
+    this.levelCfg.buildings.forEach((b, idx) => {
+      this.createBuilding(b.x, b.w, b.h, idx, b.floors || 2);
+    });
+
+    // Construir obstáculos y plataformas de salto progresivas
+    this.levelCfg.jumps.forEach(s => {
+      const block = this.add.rectangle(s.x, s.y, s.w, s.h, 0x3b424e);
+      block.setStrokeStyle(2, 0x5c6678);
+      this.physics.add.existing(block, true);
+      this.platforms.add(block);
+    });
+
+    // Puntos de guardado
+    this.levelCfg.checkpoints.forEach((cx, i) => {
+      const cp = this.add.rectangle(cx, this.groundY - 26, 26, 52, 0x2563eb, 0.35);
+      cp.setStrokeStyle(2, 0x60a5fa);
+      cp.cpIndex = i + 1;
+      this.physics.add.existing(cp, true);
+      this.checkpoints.add(cp);
+
+      this.add.text(cx - 34, this.groundY - 72, `GUARDADO ${i + 1} [E]`, {
+        fontSize: '10px', color: '#93c5fd', backgroundColor: '#0f172a', padding: { x: 4, y: 2 }
+      });
+    });
+
+    // Suministros distribuidos en cada edificio y zona de salto
+    const pickupCycle = ['ammo', 'medkit', 'part', 'grenade', 'pill', 'attachment'];
+    this.levelCfg.buildings.forEach((b, idx) => {
+      this.spawnPickup(b.x + b.w * 0.35, this.groundY - 20, pickupCycle[idx % pickupCycle.length]);
+      this.spawnPickup(b.x + b.w * 0.65, this.groundY - b.h - 20, pickupCycle[(idx + 2) % pickupCycle.length]);
+    });
+  }
+
+  createExtractionZone() {
+    const exX = this.worldWidth - 130;
+    this.extractionZone = this.add.rectangle(exX, this.groundY - 70, 90, 140, 0x22c55e, 0.25);
+    this.extractionZone.setStrokeStyle(3, 0x4ade80);
+    this.physics.add.existing(this.extractionZone, true);
+
+    this.add.text(exX, this.groundY - 165, 'ZONA DE EXTRACCIÓN\n[FIN DEL SECTOR]', {
+      fontSize: '12px',
+      fontStyle: 'bold',
+      color: '#4ade80',
+      align: 'center',
+      backgroundColor: 'rgba(6, 20, 12, 0.85)',
+      padding: { x: 6, y: 4 }
+    }).setOrigin(0.5);
+
+    this.tweens.add({
+      targets: this.extractionZone,
+      alpha: 0.55,
+      duration: 750,
+      yoyo: true,
+      repeat: -1
+    });
+  }
+
+  createBuilding(startX, width, height, index, floors = 2) {
+    const topY = this.groundY - height;
+    const midY = this.groundY - height / 2;
+
+    const interior = this.add.rectangle(startX + width / 2, this.groundY - height / 2, width, height, 0x1a1e25);
+    interior.setStrokeStyle(3, 0x374151);
+
+    const g = this.add.graphics();
+    g.lineStyle(2.5, 0x0c0e12, 0.9);
+    for (let i = 0; i < 7; i++) {
+      const gx = startX + 35 + ((i * 71 + index * 31) % (width - 70));
+      const gy = topY + 20 + ((i * 47) % (height - 55));
+      g.beginPath();
+      g.moveTo(gx, gy);
+      g.lineTo(gx + 14, gy + 20);
+      g.lineTo(gx - 9, gy + 44);
+      g.lineTo(gx + 11, gy + 66);
+      g.strokePath();
+    }
+
+    g.fillStyle(0x2b303c, 0.95);
+    g.fillTriangle(startX, topY, startX + 100, topY, startX, topY + 80);
+    g.fillStyle(0x374151, 0.85);
+    g.fillRect(startX + 12, this.groundY - 10, 18, 10);
+    g.fillRect(startX + 36, this.groundY - 7, 12, 7);
+
+    for (let wx = startX + 55; wx < startX + width - 60; wx += 110) {
+      [topY + 45, midY + 35].forEach(wy => {
+        g.fillStyle(0x0b1017, 1);
+        g.fillRect(wx, wy, 48, 42);
+        g.lineStyle(2, 0x4b5563, 1);
+        g.strokeRect(wx, wy, 48, 42);
+        g.fillStyle(0x93c5fd, 0.45);
+        g.fillTriangle(wx, wy, wx + 18, wy, wx, wy + 16);
+        g.fillTriangle(wx + 48, wy + 42, wx + 28, wy + 42, wx + 48, wy + 22);
+      });
+    }
+
+    const roof = this.add.rectangle(startX + width / 2, topY, width + 12, 16, 0x334155);
+    this.physics.add.existing(roof, true);
+    this.platforms.add(roof);
+
+    if (floors >= 3) {
+      const f1Y = this.groundY - height * 0.34;
+      const f2Y = this.groundY - height * 0.68;
+      const fl1 = this.add.rectangle(startX + width * 0.34, f1Y, width * 0.62, 12, 0x334155);
+      const fl2 = this.add.rectangle(startX + width * 0.66, f2Y, width * 0.62, 12, 0x334155);
+      this.physics.add.existing(fl1, true);
+      this.physics.add.existing(fl2, true);
+      this.platforms.add(fl1);
+      this.platforms.add(fl2);
+    } else {
+      const leftFloorW = width * 0.58;
+      const floor2 = this.add.rectangle(startX + leftFloorW / 2, midY, leftFloorW, 12, 0x334155);
+      this.physics.add.existing(floor2, true);
+      this.platforms.add(floor2);
+    }
+
+    const upperWallH = height - 86;
+    const leftUpperWall = this.add.rectangle(startX + 6, topY + upperWallH / 2, 12, upperWallH, 0x475569);
+    const rightUpperWall = this.add.rectangle(startX + width - 6, topY + upperWallH / 2, 12, upperWallH, 0x475569);
+    this.physics.add.existing(leftUpperWall, true);
+    this.physics.add.existing(rightUpperWall, true);
+    this.platforms.add(leftUpperWall);
+    this.platforms.add(rightUpperWall);
+
+    const crackWall = this.add.rectangle(startX + width * 0.68, this.groundY - 43, 14, 86, 0x64748b);
+    crackWall.setStrokeStyle(2, 0xf97316);
+    crackWall.hp = 60;
+    this.physics.add.existing(crackWall, true);
+    this.destructibleWalls.add(crackWall);
+
+    [startX + 6, startX + width - 6].forEach(dx => {
+      const door = this.add.rectangle(dx, this.groundY - 43, 14, 86, 0x92400e);
+      door.setStrokeStyle(2, 0xf59e0b);
+      door.isOpen = false;
+      this.physics.add.existing(door, true);
+      this.doors.add(door);
+    });
+  }
+
+  createPlayer(x, y) {
+    this.player = this.add.rectangle(x, y, 26, 62, 0x3d5a3c, 0);
+    this.player.setDepth(24);
+    this.player.setVisible(true);
+    this.player.setActive(true);
+    this.player.setAlpha(1);
+
+    this.playerGfx = this.add.graphics();
+    this.playerGfx.setPosition(x, y);
+    this.playerGfx.setDepth(25);
+    this.playerGfx.setVisible(true);
+    this.playerGfx.setAlpha(1);
+
+    this.physics.add.existing(this.player);
+    this.player.body.setCollideWorldBounds(true);
+    this.player.body.setGravityY(980);
+    this.player.body.setSize(26, 62);
+    this.player.body.setOffset(0, 0);
+    this.player.body.moves = true;
+    this.player.body.setImmovable(false);
+
+    this.renderPlayerVisual(0, false, false);
+  }
+
+  createBuddy(x, y) {
+    this.buddy = this.add.container(x, y);
+    const gfx = this.add.graphics();
+    this.buddy.add(gfx);
+    this.drawSoldierCharacter(gfx, {
+      skin: 0x4e2f1e,
+      hair: 0x141416,
+      eyes: 0x111111,
+      uniform: 0x2f4f32,
+      helmet: 0x183820,
+      stance: 'stand',
+      weaponType: 'rifle',
+      unarmed: false,
+      animPhase: 0,
+      shooting: false
+    });
+
+    this.physics.add.existing(this.buddy);
+    this.buddy.body.setCollideWorldBounds(true);
+    this.buddy.body.setGravityY(980);
+    this.buddy.body.setSize(26, 62);
+    this.buddy.body.setOffset(-13, -31);
+
+    this.buddyLabel = this.add.text(x - 68, y - 62, 'CABO MAMANI [E: Apoyo]', {
+      fontSize: '11px', color: '#fde047', backgroundColor: 'rgba(0,0,0,0.75)', padding: { x: 4, y: 2 }
+    });
+  }
+
+  spawnSquads() {
+    this.levelCfg.allies.forEach((ax, i) => {
+      const ally = this.add.container(ax, this.groundY - 34);
+      const gfx = this.add.graphics();
+      ally.add(gfx);
+      this.drawSoldierCharacter(gfx, {
+        skin: i % 2 === 0 ? 0xd9a077 : 0xc6865c,
+        hair: 0x1f2937,
+        eyes: 0x111827,
+        uniform: 0x2e6f40,
+        helmet: 0x14361d,
+        stance: 'stand',
+        weaponType: 'rifle',
+        unarmed: false,
+        animPhase: i,
+        shooting: false
+      });
+
+      this.physics.add.existing(ally);
+      ally.body.setCollideWorldBounds(true);
+      ally.body.setGravityY(980);
+      ally.body.setSize(26, 62);
+      ally.body.setOffset(-13, -31);
+
+      ally.hp = 90;
+      ally.soldierName = this.allyNames[i % this.allyNames.length];
+      ally.lastShot = 0;
+      ally.gfx = gfx;
+      this.allies.add(ally);
+    });
+
+    const skins = [0xe8b896, 0xc98e6b, 0x8d5b3c, 0xf2c6a5];
+    this.levelCfg.enemies.forEach((eCfg, i) => {
+      const enemy = this.add.container(eCfg.x, eCfg.y);
+      const gfx = this.add.graphics();
+      enemy.add(gfx);
+      const wType = eCfg.type || 'rifle';
+      this.drawSoldierCharacter(gfx, {
+        skin: skins[i % skins.length],
+        hair: 0x111827,
+        eyes: 0x111827,
+        uniform: 0x1e293b,
+        helmet: 0x6b7280,
+        stance: 'stand',
+        weaponType: wType,
+        unarmed: false,
+        animPhase: i,
+        shooting: false
+      });
+
+      this.physics.add.existing(enemy);
+      enemy.body.setCollideWorldBounds(true);
+      enemy.body.setGravityY(980);
+      enemy.body.setSize(26, 62);
+      enemy.body.setOffset(-13, -31);
+
+      enemy.hp = Math.round(this.diffCfg.enemyHp * this.levelCfg.enemyHpMult);
+      enemy.weaponType = wType;
+      enemy.lastShot = 0;
+      enemy.patrolOrigin = eCfg.x;
+      enemy.facing = -1;
+      enemy.gfx = gfx;
+      this.enemies.add(enemy);
+    });
+  }
+
+  drawSoldierCharacter(g, opts) {
+    if (!g) return;
+    g.clear();
+    g.setAlpha(1);
+    g.setVisible(true);
+
+    const walkSwing = Math.sin(opts.animPhase || 0) * 6;
+    const breath = Math.sin((opts.animPhase || 0) * 0.5) * 1.2;
+    const recoil = opts.shooting ? -4 : 0;
+    const uniformCol = opts.hurt ? 0xdc2626 : opts.uniform;
+
+    if (opts.stance === 'prone') {
+      g.fillStyle(uniformCol, 1);
+      g.fillRect(4, 6, 26, 9);
+      g.fillStyle(0x111827, 1);
+      g.fillRect(28, 4, 7, 11);
+      g.fillStyle(uniformCol, 1);
+      g.fillRect(-16, 4 + breath * 0.4, 22, 11);
+      g.fillStyle(opts.skin, 1);
+      g.fillCircle(-22, 7 + breath * 0.4, 7);
+      if (opts.helmet) {
+        g.fillStyle(opts.helmet, 1);
+        g.fillRect(-29, 4 + breath * 0.4, 9, 10);
+      } else {
+        g.fillStyle(opts.hair, 1);
+        g.fillRect(-29, 4 + breath * 0.4, 8, 9);
+        g.fillStyle(opts.eyes, 1);
+        g.fillRect(-21, 3 + breath * 0.4, 2.2, 2.2);
+      }
+      if (!opts.unarmed) {
+        this.drawWeaponSprite(g, opts.weaponType, -8 + recoil, -4 + breath * 0.4, opts.shooting);
+      }
+      return;
+    }
+
+    const isCrouch = opts.stance === 'crouch';
+    const bodyOffsetY = (isCrouch ? 12 : 0) + breath * 0.5;
+
+    g.fillStyle(uniformCol, 1);
+    if (isCrouch) {
+      g.fillRect(-7, 14, 14, 14);
+      g.fillStyle(0x111827, 1);
+      g.fillRect(-6, 26, 15, 5);
+    } else {
+      g.fillRect(-6 + walkSwing * 0.5, 10, 6, 18);
+      g.fillRect(1 - walkSwing * 0.5, 10, 6, 18);
+      g.fillStyle(0x111827, 1);
+      g.fillRect(-6 + walkSwing * 0.5, 27, 8, 4);
+      g.fillRect(1 - walkSwing * 0.5, 27, 8, 4);
+    }
+
+    g.fillStyle(uniformCol, 1);
+    g.fillRect(-8, -10 + bodyOffsetY, 16, 21);
+    g.fillStyle(0x1f2937, 0.45);
+    g.fillRect(-6, -8 + bodyOffsetY, 12, 14);
+
+    g.fillStyle(opts.skin, 1);
+    g.fillCircle(0, -18 + bodyOffsetY, 7.5);
+
+    if (opts.helmet) {
+      g.fillStyle(opts.helmet, 1);
+      g.fillRect(-8, -26 + bodyOffsetY, 16, 8);
+    } else {
+      g.fillStyle(opts.hair, 1);
+      g.fillRect(-8, -26 + bodyOffsetY, 16, 6);
+      g.fillRect(-8, -22 + bodyOffsetY, 4, 6);
+      g.fillStyle(opts.eyes, 1);
+      g.fillRect(3, -19 + bodyOffsetY, 2.5, 2.5);
+    }
+
+    g.fillStyle(opts.skin, 1);
+    if (opts.unarmed) {
+      g.fillRect(-3, -6 + bodyOffsetY, 6, 14);
+    } else {
+      const gunY = -4 + bodyOffsetY + Math.sin((opts.animPhase || 0) * 1.5) * 1.2;
+      g.fillRect(-2 + recoil * 0.5, gunY, 14, 4.5);
+      this.drawWeaponSprite(g, opts.weaponType, 6 + recoil, gunY, opts.shooting);
+    }
+  }
+
+  drawWeaponSprite(g, type, x, y, shooting) {
+    if (type === 'rifle') {
+      g.fillStyle(0x111827, 1);
+      g.fillRect(x - 6, y - 2, 26, 4.5);
+      g.fillStyle(0x374151, 1);
+      g.fillRect(x + 4, y + 2, 4, 7);
+      g.fillRect(x - 10, y - 1, 6, 5);
+    } else if (type === 'shotgun') {
+      g.fillStyle(0x1f2937, 1);
+      g.fillRect(x - 5, y - 2, 24, 5);
+      g.fillStyle(0x78350f, 1);
+      g.fillRect(x + 4, y + 1, 9, 4);
+      g.fillRect(x - 10, y - 1, 6, 5);
+    } else if (type === 'pistol') {
+      g.fillStyle(0x18181b, 1);
+      g.fillRect(x + 2, y - 2, 11, 4);
+      g.fillRect(x + 2, y + 1, 4, 5);
+      g.fillStyle(0x4b5563, 1);
+      g.fillRect(x + 13, y - 1.5, 8, 3);
+    } else if (type === 'smg') {
+      g.fillStyle(0x0f172a, 1);
+      g.fillRect(x - 3, y - 2, 19, 4.5);
+      g.fillStyle(0x475569, 1);
+      g.fillRect(x + 5, y + 2, 3.5, 8);
+      g.fillRect(x - 7, y - 1, 4, 4);
+    } else if (type === 'sniper') {
+      g.fillStyle(0x14532d, 1);
+      g.fillRect(x - 8, y - 2, 34, 4);
+      g.fillStyle(0x090d16, 1);
+      g.fillRect(x + 1, y - 5.5, 12, 3);
+      g.fillRect(x + 24, y - 2.5, 5, 5);
+    } else if (type === 'lmg') {
+      g.fillStyle(0x1f2937, 1);
+      g.fillRect(x - 7, y - 2.5, 30, 5.5);
+      g.fillStyle(0x3f6212, 1);
+      g.fillRect(x + 3, y + 2.5, 8, 8);
+      g.fillStyle(0x9ca3af, 1);
+      g.fillRect(x + 16, y + 3, 2, 7);
+    }
+
+    if (shooting && type !== 'pistol') {
+      g.fillStyle(0xfef08a, 0.95);
+      g.fillCircle(x + (type === 'sniper' ? 30 : 24), y, 6);
+    }
+  }
+
+  createWarAtmosphere() {
+    this.helicopters = [];
+    for (let i = 0; i < 3 + currentLevelIndex; i++) {
+      const heli = this.add.container(400 + i * 1100, 90 + (i % 3) * 26);
+      const hg = this.add.graphics();
+      hg.fillStyle(0x1f2937, 0.92);
+      hg.fillEllipse(0, 0, 74, 22);
+      hg.fillRect(-58, -4, 34, 6);
+      hg.fillStyle(0x9ca3af, 0.75);
+      hg.fillRect(-45, -15, 90, 3);
+      heli.add(hg);
+      heli.speed = 65 + i * 15;
+      this.helicopters.push(heli);
+    }
+
+    this.tanks = [];
+    [950, 2150, 3300, 4400].forEach((tx, idx) => {
+      if (tx > this.worldWidth - 300) return;
+      const tank = this.add.graphics();
+      tank.fillStyle(0x273026, 0.92);
+      tank.fillRect(tx - 42, this.groundY - 24, 84, 24);
+      tank.fillRect(tx - 22, this.groundY - 38, 44, 15);
+      tank.fillRect(tx + 18, this.groundY - 34, 38, 5);
+      tank.setDepth(-1);
+      this.tanks.push({ x: tx + 56, y: this.groundY - 32, timer: idx * 1400 });
+    });
+
+    this.time.addEvent({
+      delay: 320,
+      loop: true,
+      callback: () => {
+        if (this.isDead || this.isLevelCompleted) return;
+        const fx = Phaser.Math.Between(100, this.worldWidth - 100);
+        const flame = this.add.circle(fx, this.groundY - Phaser.Math.Between(120, 260), Phaser.Math.Between(6, 14), 0xf97316, 0.7);
+        flame.setDepth(-2);
+        this.tweens.add({
+          targets: flame,
+          y: flame.y - 45,
+          alpha: 0,
+          scale: 1.6,
+          duration: 900,
+          onComplete: () => flame.destroy()
+        });
+      }
+    });
+  }
+
+  setupCollisions() {
+    this.physics.add.collider(this.player, this.platforms);
+    this.physics.add.collider(this.player, this.doors);
+    this.physics.add.collider(this.player, this.destructibleWalls);
+    this.physics.add.collider(this.buddy, this.platforms);
+    this.physics.add.collider(this.allies, this.platforms);
+    this.physics.add.collider(this.enemies, this.platforms);
+    this.physics.add.collider(this.pickups, this.platforms);
+    this.physics.add.collider(this.grenadesGroup, this.platforms);
+
+    this.physics.add.collider(this.bullets, this.platforms, (bullet) => {
+      if (bullet && bullet.active) bullet.destroy();
+    });
+    this.physics.add.collider(this.bullets, this.doors, (bullet) => {
+      if (bullet && bullet.active) bullet.destroy();
+    });
+    this.physics.add.collider(this.bullets, this.destructibleWalls, (bullet, wall) => {
+      if (bullet && bullet.active) bullet.destroy();
+      if (wall && wall.active) {
+        wall.hp -= (bullet.damage || 15);
+        if (wall.hp <= 0) wall.destroy();
+      }
+    });
+
+    this.physics.add.overlap(this.bullets, this.enemies, (bullet, enemy) => {
+      if (!bullet || !bullet.active || !enemy || !enemy.active) return;
+      if (bullet.faction === 'enemy') return;
+      const dmg = bullet.damage || 20;
+      bullet.destroy();
+      this.damageEnemy(enemy, dmg);
+    });
+
+    this.physics.add.overlap(this.bullets, this.allies, (bullet, ally) => {
+      if (!bullet || !bullet.active || !ally || !ally.active) return;
+      if (bullet.faction !== 'enemy') return;
+      const dmg = bullet.damage || 15;
+      bullet.destroy();
+      this.damageAlly(ally, dmg);
+    });
+
+    this.physics.add.overlap(this.player, this.bullets, (playerObj, bullet) => {
+      if (!bullet || !bullet.active || this.isDead || this.isLevelCompleted) return;
+      if (bullet.faction === 'player' || bullet.hitProcessed) return;
+      bullet.hitProcessed = true;
+
+      const cause = bullet.faction === 'ally'
+        ? 'Fuego amigo: alcanzado por disparos de tu propio escuadrón aliado.'
+        : `Abatido por fuego enemigo en ${this.levelCfg.name}.`;
+
+      const dmgAmount = bullet.damage || this.diffCfg.enemyDmg;
+      if (bullet.body) bullet.body.enable = false;
+      bullet.destroy();
+
+      this.damagePlayer(dmgAmount, cause);
+    }, null, this);
+
+    this.physics.add.overlap(this.player, this.pickups, (player, item) => {
+      if (!item || !item.active || this.isDead || this.isLevelCompleted) return;
+      this.collectPickup(item);
+    });
+
+    this.physics.add.overlap(this.player, this.extractionZone, () => {
+      if (this.isDead || this.isLevelCompleted) return;
+      const remaining = this.enemies.countActive(true);
+      if (remaining > 0) {
+        this.showBanner(`¡Aún quedan ${remaining} enemigos activos en el sector! Elimínalos para extraer.`, '#fbbf24');
+      } else {
+        this.triggerLevelComplete();
+      }
+    });
+  }
+
+  setupInputs() {
+    this.cursors = this.input.keyboard.createCursorKeys();
+    this.keys = this.input.keyboard.addKeys({
+      W: Phaser.Input.Keyboard.KeyCodes.W,
+      A: Phaser.Input.Keyboard.KeyCodes.A,
+      S: Phaser.Input.Keyboard.KeyCodes.S,
+      D: Phaser.Input.Keyboard.KeyCodes.D,
+      SPACE: Phaser.Input.Keyboard.KeyCodes.SPACE,
+      SHIFT: Phaser.Input.Keyboard.KeyCodes.SHIFT,
+      C: Phaser.Input.Keyboard.KeyCodes.C,
+      Z: Phaser.Input.Keyboard.KeyCodes.Z,
+      CTRL: Phaser.Input.Keyboard.KeyCodes.CTRL,
+      R: Phaser.Input.Keyboard.KeyCodes.R,
+      H: Phaser.Input.Keyboard.KeyCodes.H,
+      E: Phaser.Input.Keyboard.KeyCodes.E,
+      V: Phaser.Input.Keyboard.KeyCodes.V,
+      G: Phaser.Input.Keyboard.KeyCodes.G,
+      I: Phaser.Input.Keyboard.KeyCodes.I,
+      Q: Phaser.Input.Keyboard.KeyCodes.Q,
+      P: Phaser.Input.Keyboard.KeyCodes.P,
+      J: Phaser.Input.Keyboard.KeyCodes.J,
+      M: Phaser.Input.Keyboard.KeyCodes.M,
+      ONE: Phaser.Input.Keyboard.KeyCodes.ONE,
+      TWO: Phaser.Input.Keyboard.KeyCodes.TWO,
+      THREE: Phaser.Input.Keyboard.KeyCodes.THREE,
+      FOUR: Phaser.Input.Keyboard.KeyCodes.FOUR,
+      FIVE: Phaser.Input.Keyboard.KeyCodes.FIVE,
+      SIX: Phaser.Input.Keyboard.KeyCodes.SIX,
+      ESC: Phaser.Input.Keyboard.KeyCodes.ESC
+    });
+
+    this.input.on('pointerdown', (pointer) => {
+      if (this.isDead || this.isPaused || this.isLevelCompleted) return;
+      if (pointer.leftButtonDown()) {
+        this.tryPlayerShoot(pointer);
+      }
+    });
+
+    this.input.keyboard.on('keydown-ONE', () => this.equipSlot(1));
+    this.input.keyboard.on('keydown-TWO', () => this.equipSlot(2));
+    this.input.keyboard.on('keydown-THREE', () => this.equipSlot(3));
+    this.input.keyboard.on('keydown-FOUR', () => this.equipSlot(4));
+    this.input.keyboard.on('keydown-FIVE', () => this.equipSlot(5));
+    this.input.keyboard.on('keydown-SIX', () => this.equipSlot(6));
+    this.input.keyboard.on('keydown-H', () => this.toggleUnequip());
+    this.input.keyboard.on('keydown-R', () => this.reloadWeapon());
+    this.input.keyboard.on('keydown-C', () => this.toggleStance('crouch'));
+    this.input.keyboard.on('keydown-Z', () => this.toggleStance('prone'));
+    this.input.keyboard.on('keydown-CTRL', () => this.toggleStance('prone'));
+    this.input.keyboard.on('keydown-V', () => this.tryStealthKill());
+    this.input.keyboard.on('keydown-E', () => this.handleInteract());
+    this.input.keyboard.on('keydown-G', () => this.throwGrenade());
+    this.input.keyboard.on('keydown-Q', () => this.useMedkit());
+    this.input.keyboard.on('keydown-P', () => this.usePill());
+    this.input.keyboard.on('keydown-M', () => this.toggleAutoAdvance());
+    this.input.keyboard.on('keydown-I', () => this.toggleInventoryModal());
+    this.input.keyboard.on('keydown-ESC', () => {
+      if (!document.getElementById('inventory-modal').classList.contains('hidden')) {
+        this.toggleInventoryModal(false);
+      }
+    });
+  }
+
+  toggleAutoAdvance() {
+    if (this.isDead || this.isLevelCompleted) return;
+    this.playerStats.autoAdvance = !this.playerStats.autoAdvance;
+    if (this.playerStats.autoAdvance && this.playerStats.stance !== 'stand') {
+      this.setStance('stand');
+    }
+    this.showBanner(
+      this.playerStats.autoAdvance
+        ? 'AVANCE TÁCTICO ACTIVADO: El soldado avanza al frente por sí solo [A/D o M para pausar].'
+        : 'Control manual activo [Pulsa M para avance táctico continuo].',
+      '#fde047'
+    );
+  }
+
+  createHUD() {
+    this.bannerText = this.add.text(640, 20, '', {
+      fontSize: '14px', fontStyle: 'bold', color: '#fde047',
+      backgroundColor: 'rgba(12,15,20,0.86)', padding: { x: 14, y: 6 }
+    }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(50);
+
+    // Indicador de Nivel y Enemigos Restantes arriba a la derecha
+    const topMissionBox = this.add.graphics().setScrollFactor(0).setDepth(40);
+    topMissionBox.fillStyle(0x0f131a, 0.9);
+    topMissionBox.fillRoundedRect(955, 16, 305, 58, 6);
+    topMissionBox.lineStyle(1, 0xe5a93c, 0.85);
+    topMissionBox.strokeRoundedRect(955, 16, 305, 58, 6);
+
+    this.hudLevelTitle = this.add.text(970, 24, this.levelCfg.name, {
+      fontSize: '12px', fontStyle: 'bold', color: '#e5a93c'
+    }).setScrollFactor(0).setDepth(41);
+
+    this.hudEnemiesCount = this.add.text(970, 44, '', {
+      fontSize: '12px', color: '#cbd5e1'
+    }).setScrollFactor(0).setDepth(41);
+
+    const leftPanel = this.add.graphics().setScrollFactor(0).setDepth(40);
+    leftPanel.fillStyle(0x0f131a, 0.9);
+    leftPanel.fillRoundedRect(16, 560, 355, 144, 6);
+    leftPanel.lineStyle(1, 0x334155, 1);
+    leftPanel.strokeRoundedRect(16, 560, 355, 144, 6);
+
+    this.hudWeaponsText = this.add.text(28, 568, '', {
+      fontSize: '12px', color: '#e2e8f0', lineSpacing: 4
+    }).setScrollFactor(0).setDepth(41);
+
+    const centerPanel = this.add.graphics().setScrollFactor(0).setDepth(40);
+    centerPanel.fillStyle(0x0f131a, 0.9);
+    centerPanel.fillRoundedRect(465, 622, 350, 82, 6);
+    centerPanel.lineStyle(1, 0x475569, 1);
+    centerPanel.strokeRoundedRect(465, 622, 350, 82, 6);
+
+    this.hudCenterWeaponText = this.add.text(640, 631, '', {
+      fontSize: '14.5px', fontStyle: 'bold', color: '#f59e0b'
+    }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(41);
+
+    this.hudStanceText = this.add.text(640, 652, '', {
+      fontSize: '11px', color: '#94a3b8'
+    }).setOrigin(0.5, 0).setScrollFactor(0).setDepth(41);
+
+    this.add.rectangle(640, 682, 290, 14, 0x1e293b).setScrollFactor(0).setDepth(41);
+    this.staminaBar = this.add.rectangle(495, 682, 290, 14, 0x38bdf8).setOrigin(0, 0.5).setScrollFactor(0).setDepth(42);
+    this.hudStaminaLabel = this.add.text(640, 682, 'ENERGÍA 100%', {
+      fontSize: '10px', fontStyle: 'bold', color: '#0f172a'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(43);
+
+    const rightPanel = this.add.graphics().setScrollFactor(0).setDepth(40);
+    rightPanel.fillStyle(0x0f131a, 0.9);
+    rightPanel.fillRoundedRect(955, 622, 305, 82, 6);
+    rightPanel.lineStyle(1, 0x475569, 1);
+    rightPanel.strokeRoundedRect(955, 622, 305, 82, 6);
+
+    this.hudHpTitle = this.add.text(972, 631, 'SALUD DEL SOLDADO', {
+      fontSize: '13px', fontStyle: 'bold', color: '#f87171'
+    }).setScrollFactor(0).setDepth(41);
+
+    this.add.rectangle(1108, 665, 270, 20, 0x27171a).setScrollFactor(0).setDepth(41);
+    this.hpBar = this.add.rectangle(973, 665, 270, 20, 0x22c55e).setOrigin(0, 0.5).setScrollFactor(0).setDepth(42);
+    this.hudHpValue = this.add.text(1108, 665, `${this.playerStats.hp} / ${this.playerStats.maxHp} HP`, {
+      fontSize: '12px', fontStyle: 'bold', color: '#ffffff'
+    }).setOrigin(0.5).setScrollFactor(0).setDepth(43);
+
+    this.hudQuickItems = this.add.text(972, 685, '', {
+      fontSize: '11px', color: '#cbd5e1'
+    }).setScrollFactor(0).setDepth(41);
+
+    this.updateHUD();
+  }
+
+  getHealthColor(ratio) {
+    if (ratio > 0.7) return 0x22c55e;
+    if (ratio > 0.45) return 0xeab308;
+    if (ratio > 0.22) return 0xf97316;
+    return 0xef4444;
+  }
+
+  updateHUD() {
+    if (!this.hudWeaponsText || this.isDead) return;
+
+    const remainingEnemies = this.enemies ? this.enemies.countActive(true) : 0;
+    if (this.hudEnemiesCount) {
+      this.hudEnemiesCount.setText(
+        remainingEnemies > 0
+          ? `Hostiles restantes: ${remainingEnemies} | Sector ${this.levelCfg.levelNum}/${LEVELS_CONFIG.length}`
+          : `¡SECTOR DESPEJADO! Avanza a la Extracción ➔`
+      );
+    }
+
+    const lines = [1, 2, 3, 4, 5, 6].map(slot => {
+      const w = this.loadout.weapons[slot];
+      const active = (!this.loadout.unarmed && this.loadout.equippedSlot === slot) ? '▶ ' : '   ';
+      return `${active}[${slot}] ${w.name} (Nv.${w.level}): ${w.mag}/${w.reserve}`;
+    });
+    this.hudWeaponsText.setText(lines.join('\n'));
+
+    const curW = this.getCurrentWeapon();
+    if (this.loadout.unarmed || !curW) {
+      this.hudCenterWeaponText.setText('EQUIPADO: DESARMADO [H]');
+    } else {
+      const modStr = curW.mod ? ` [${curW.mod}]` : '';
+      const relStr = this.playerStats.reloading ? ' (RECARGANDO...)' : '';
+      this.hudCenterWeaponText.setText(`${curW.name}${modStr}${relStr}`);
+    }
+
+    const stanceLabel = this.playerStats.stance === 'stand'
+      ? 'DE PIE'
+      : (this.playerStats.stance === 'crouch' ? 'AGACHADO (SIGILO)' : 'ACOSTADO BOCA ARRIBA');
+    const advLabel = this.playerStats.autoAdvance ? ' | AVANCE [M]: ON' : ' | AVANCE [M]: OFF';
+    this.hudStanceText.setText(`${stanceLabel}${advLabel} | [I] MOCHILA`);
+
+    const stRatio = Phaser.Math.Clamp(this.playerStats.stamina / this.playerStats.maxStamina, 0, 1);
+    this.staminaBar.width = 290 * stRatio;
+    this.hudStaminaLabel.setText(`ENERGÍA ${Math.round(this.playerStats.stamina)}%`);
+
+    const hpRatio = Phaser.Math.Clamp(this.playerStats.hp / this.playerStats.maxHp, 0, 1);
+    this.hpBar.width = 270 * hpRatio;
+    this.hpBar.setFillStyle(this.getHealthColor(hpRatio));
+    this.hudHpValue.setText(`${Math.max(0, Math.ceil(this.playerStats.hp))} / ${this.playerStats.maxHp} HP`);
+    this.hudQuickItems.setText(`Botiquín[Q]: ${this.loadout.medkits} | Pastilla[P]: ${this.loadout.pills} | Granadas[G]: ${this.loadout.grenades}`);
+  }
+
+  update(time, delta) {
+    if (this.isDead || this.isPaused || this.isLevelCompleted) return;
+    const dt = delta / 1000;
+
+    this.stabilizePlayer();
+    this.updatePlayerMovement(time, dt);
+
+    const curW = this.getCurrentWeapon();
+    const autoFireTypes = ['rifle', 'smg', 'lmg'];
+    const holdingFire = this.keys.J.isDown || (this.input.activePointer.isDown && curW && autoFireTypes.includes(curW.type));
+    if (holdingFire) {
+      this.tryPlayerShoot(this.input.activePointer);
+    }
+
+    this.updateAtmosphere(dt);
+    this.updateAlliesAI(time);
+    this.updateEnemiesAI(time);
+    this.updateBuddyPrompt();
+    this.updateHUD();
+  }
+
+  stabilizePlayer() {
+    if (!this.player) return;
+    this.player.setVisible(true);
+    this.player.setActive(true);
+    this.player.setAlpha(1);
+    this.player.setDepth(24);
+
+    if (this.player.body) {
+      this.player.body.enable = true;
+      this.player.body.moves = true;
+      this.player.body.setImmovable(false);
+    }
+
+    if (!this.playerGfx || !this.playerGfx.scene) {
+      this.playerGfx = this.add.graphics();
+      this.playerGfx.setDepth(25);
+    }
+    this.playerGfx.setPosition(this.player.x, this.player.y);
+    this.playerGfx.setScale(this.playerStats.facing || 1, 1);
+    this.playerGfx.setVisible(true);
+    this.playerGfx.setAlpha(1);
+    this.playerGfx.setDepth(25);
+  }
+
+  renderPlayerVisual(animPhase, shooting, isHurt) {
+    const curW = this.getCurrentWeapon();
+    this.playerGfx.setPosition(this.player.x, this.player.y);
+    this.playerGfx.setScale(this.playerStats.facing || 1, 1);
+    this.drawSoldierCharacter(this.playerGfx, {
+      skin: 0xf1c29b,
+      hair: 0x5c3822,
+      eyes: 0x4a2c18,
+      uniform: 0x3d5a3c,
+      helmet: null,
+      stance: this.playerStats.stance,
+      weaponType: curW ? curW.type : 'rifle',
+      unarmed: this.loadout.unarmed,
+      animPhase,
+      shooting,
+      hurt: isHurt
+    });
+  }
+
+  updatePlayerMovement(time, dt) {
+    this.stabilizePlayer();
+    const body = this.player.body;
+    if (!body) return;
+
+    const onFloor = body.blocked.down || body.touching.down;
+    if (onFloor) {
+      this.playerStats.coyoteTimer = 0.12;
+    } else {
+      this.playerStats.coyoteTimer = Math.max(0, this.playerStats.coyoteTimer - dt);
+    }
+
+    const left = this.keys.A.isDown || this.cursors.left.isDown;
+    const right = this.keys.D.isDown || this.cursors.right.isDown;
+    const down = this.keys.S.isDown || this.cursors.down.isDown;
+    const wantsSprint = this.keys.SHIFT.isDown && (left || right || this.playerStats.autoAdvance);
+
+    if (left || right) {
+      this.playerStats.autoAdvance = false;
+    }
+
+    if (down && this.playerStats.stance === 'stand' && onFloor) {
+      this.setStance('crouch');
+    }
+
+    let speed = 235;
+    if (this.playerStats.stance === 'crouch') speed = 140;
+    if (this.playerStats.stance === 'prone') speed = 90;
+
+    if (wantsSprint && this.playerStats.stamina > 2 && this.playerStats.stance === 'stand') {
+      speed = 365;
+      this.playerStats.stamina = Math.max(0, this.playerStats.stamina - 26 * dt);
+    } else {
+      this.playerStats.stamina = Math.min(this.playerStats.maxStamina, this.playerStats.stamina + 18 * dt);
+    }
+
+    let vx = 0;
+    if (left) {
+      vx = -speed;
+      this.playerStats.facing = -1;
+    } else if (right) {
+      vx = speed;
+      this.playerStats.facing = 1;
+    } else if (this.playerStats.autoAdvance) {
+      if (this.player.x > this.worldWidth - 140) this.playerStats.facing = -1;
+      if (this.player.x < 140) this.playerStats.facing = 1;
+      vx = this.playerStats.facing * (speed * 0.85);
+    }
+    body.setVelocityX(vx);
+
+    const jumpPressed = Phaser.Input.Keyboard.JustDown(this.keys.SPACE)
+      || Phaser.Input.Keyboard.JustDown(this.keys.W)
+      || Phaser.Input.Keyboard.JustDown(this.cursors.up);
+
+    if (jumpPressed && this.playerStats.coyoteTimer > 0) {
+      if (this.playerStats.stance !== 'stand') {
+        this.setStance('stand');
+      }
+      this.playerStats.coyoteTimer = 0;
+      body.setVelocityY(-515);
+    }
+
+    const animSpeed = vx !== 0 ? (speed > 260 ? 18 : 11) : 3.5;
+    this.playerAnimPhase = (this.playerAnimPhase || 0) + animSpeed * dt;
+    const shooting = time < this.playerStats.shootAnimUntil;
+    const isHurt = time < this.playerStats.hurtFlashUntil;
+
+    this.renderPlayerVisual(this.playerAnimPhase, shooting, isHurt);
+  }
+
+  getCurrentWeapon() {
+    return this.loadout.weapons[this.loadout.equippedSlot] || null;
+  }
+
+  equipSlot(slot) {
+    if (this.isDead || this.isLevelCompleted || !this.loadout.weapons[slot]) return;
+    this.loadout.equippedSlot = slot;
+    this.loadout.unarmed = false;
+    this.playerStats.reloading = false;
+    this.showBanner(`Equipado [${slot}]: ${this.getCurrentWeapon().name}`, '#93c5fd');
+  }
+
+  toggleUnequip() {
+    if (this.isDead || this.isLevelCompleted) return;
+    this.loadout.unarmed = !this.loadout.unarmed;
+    this.playerStats.reloading = false;
+    this.showBanner(this.loadout.unarmed ? 'Arma desequipada' : `Equipado: ${this.getCurrentWeapon().name}`, '#cbd5e1');
+  }
+
+  setStance(newStance) {
+    this.playerStats.stance = newStance;
+    this.playerStats.stealth = (newStance === 'crouch' || newStance === 'prone');
+    const body = this.player.body;
+    if (!body) return;
+
+    if (newStance === 'stand') {
+      body.setSize(26, 62);
+    } else if (newStance === 'crouch') {
+      body.setSize(26, 42);
+      this.showBanner('Modo sigilo activado [V cerca de enemigo para asesinato sigiloso]', '#34d399');
+    } else if (newStance === 'prone') {
+      body.setSize(52, 22);
+      this.showBanner('Acostado boca arriba en modo sigilo', '#34d399');
+    }
+  }
+
+  toggleStance(target) {
+    if (this.isDead || this.isLevelCompleted) return;
+    if (this.playerStats.stance === target) {
+      this.setStance('stand');
+    } else {
+      this.setStance(target);
+    }
+  }
+
+  tryPlayerShoot(pointer) {
+    if (this.loadout.unarmed) {
+      this.showBanner('Arma desequipada. Pulsa [H] o [1-6] para equipar.', '#fbbf24');
+      return;
+    }
+    const w = this.getCurrentWeapon();
+    if (!w || this.playerStats.reloading) return;
+
+    const now = this.time.now;
+    if (now - this.playerStats.lastShot < w.fireRate) return;
+
+    if (w.mag <= 0) {
+      this.reloadWeapon();
+      return;
+    }
+
+    this.playerStats.lastShot = now;
+    this.playerStats.shootAnimUntil = now + (w.type === 'shotgun' || w.type === 'sniper' ? 180 : 90);
+    w.mag--;
+
+    if (!w.mod || !w.mod.toLowerCase().includes('silenciador')) {
+      this.playerStats.stealth = false;
+    }
+
+    let baseAngle = this.playerStats.facing === 1 ? 0 : Math.PI;
+    if (pointer && (pointer.x !== 0 || pointer.y !== 0)) {
+      const worldPoint = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+      baseAngle = Phaser.Math.Angle.Between(this.player.x, this.player.y - 6, worldPoint.x, worldPoint.y);
+      this.playerStats.facing = Math.cos(baseAngle) >= 0 ? 1 : -1;
+    }
+
+    const pellets = w.pellets || 1;
+    const dmgMultiplier = 1 + (w.level - 1) * 0.25 + (w.mod === 'Mira ACOG' ? 0.2 : 0);
+    const bulletColor = w.type === 'sniper' ? 0x38bdf8 : (w.type === 'lmg' ? 0xfb923c : 0xfef08a);
+
+    for (let i = 0; i < pellets; i++) {
+      const spread = (Math.random() - 0.5) * w.spread;
+      this.spawnBullet(
+        this.player.x + this.playerStats.facing * 20,
+        this.player.y - 6,
+        baseAngle + spread,
+        w.speed,
+        Math.round(w.damage * dmgMultiplier),
+        'player',
+        bulletColor
+      );
+    }
+
+    this.createMuzzleFlash(this.player.x + this.playerStats.facing * 24, this.player.y - 6);
+  }
+
+  reloadWeapon() {
+    const w = this.getCurrentWeapon();
+    if (!w || this.loadout.unarmed || this.playerStats.reloading) return;
+    if (w.mag >= w.magSize || w.reserve <= 0) return;
+
+    this.playerStats.reloading = true;
+    this.showBanner(`Recargando ${w.name}...`, '#93c5fd');
+    this.time.delayedCall(w.reloadTime, () => {
+      if (this.isDead || this.isLevelCompleted) return;
+      const needed = w.magSize - w.mag;
+      const toLoad = Math.min(needed, w.reserve);
+      w.mag += toLoad;
+      w.reserve -= toLoad;
+      this.playerStats.reloading = false;
+      this.showBanner(`${w.name} recargada`, '#a7f3d0');
+    });
+  }
+
+  tryStealthKill() {
+    if (this.playerStats.stance !== 'crouch' && this.playerStats.stance !== 'prone') {
+      this.showBanner('Agáchate [C] o acuéstate [Z] en sigilo para ejecutar un asesinato sigiloso.', '#fbbf24');
+      return;
+    }
+
+    let executed = false;
+    this.enemies.getChildren().forEach(enemy => {
+      if (executed || !enemy || !enemy.active) return;
+      const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, enemy.x, enemy.y);
+      if (dist < 72) {
+        executed = true;
+        this.showBanner('¡ASESINATO SIGILOSO EJECUTADO!', '#34d399');
+        this.damageEnemy(enemy, 999);
+      }
+    });
+
+    if (!executed) {
+      this.showBanner('Acércate más a un enemigo en sigilo para eliminarlo.', '#94a3b8');
+    }
+  }
+
+  handleInteract() {
+    let interacted = false;
+    this.doors.getChildren().forEach(door => {
+      if (interacted || !door || !door.active) return;
+      const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, door.x, door.y);
+      if (dist < 78) {
+        interacted = true;
+        door.isOpen = !door.isOpen;
+        if (door.isOpen) {
+          door.setAlpha(0.2);
+          door.body.enable = false;
+          this.showBanner('Puerta del edificio abierta', '#fde047');
+        } else {
+          door.setAlpha(1);
+          door.body.enable = true;
+          this.showBanner('Puerta del edificio cerrada', '#fde047');
+        }
+      }
+    });
+    if (interacted) return;
+
+    if (this.buddy && this.buddy.active) {
+      const distBuddy = Phaser.Math.Distance.Between(this.player.x, this.player.y, this.buddy.x, this.buddy.y);
+      if (distBuddy < 98) {
+        const now = this.time.now;
+        if (now >= this.playerStats.buddyCooldownEnd) {
+          this.playerStats.buddyCooldownEnd = now + 60000;
+          this.loadout.medkits += 1;
+          Object.values(this.loadout.weapons).forEach(w => {
+            w.reserve += w.magSize * 2;
+          });
+          this.showBanner('Cabo Mamani: "¡Aquí tienes un botiquín y munición para todas tus armas!"', '#4ade80');
+        } else {
+          const secs = Math.ceil((this.playerStats.buddyCooldownEnd - now) / 1000);
+          this.showBanner(`Cabo Mamani: "Aún reabasteciendo suministros, vuelve en ${secs}s."`, '#fbbf24');
+        }
+        return;
+      }
+    }
+
+    this.checkpoints.getChildren().forEach(cp => {
+      if (!cp || !cp.active) return;
+      const dist = Phaser.Math.Distance.Between(this.player.x, this.player.y, cp.x, cp.y);
+      if (dist < 82) {
+        this.loadout.checkpoint = { x: cp.x, y: cp.y - 10 };
+        persistentState = cloneLoadout(this.loadout);
+        this.showBanner(`PUNTO DE GUARDADO ${cp.cpIndex} ACTIVADO — Equipamiento guardado.`, '#60a5fa');
+      }
+    });
+  }
+
+  throwGrenade() {
+    if (this.loadout.grenades <= 0) {
+      this.showBanner('No tienes granadas disponibles.', '#f87171');
+      return;
+    }
+    this.loadout.grenades--;
+    const gren = this.add.circle(this.player.x + this.playerStats.facing * 16, this.player.y - 12, 6, 0x365314);
+    this.physics.add.existing(gren);
+    gren.body.setGravityY(850);
+    gren.body.setBounce(0.45);
+    gren.body.setVelocity(this.playerStats.facing * 420, -320);
+    this.grenadesGroup.add(gren);
+
+    this.time.delayedCall(1800, () => {
+      if (!gren || !gren.active) return;
+      const gx = gren.x;
+      const gy = gren.y;
+      gren.destroy();
+
+      const boom = this.add.circle(gx, gy, 18, 0xf97316, 0.9);
+      this.tweens.add({
+        targets: boom,
+        scale: 6.5,
+        alpha: 0,
+        duration: 380,
+        onComplete: () => boom.destroy()
+      });
+
+      this.enemies.getChildren().slice().forEach(e => {
+        if (e && e.active && Phaser.Math.Distance.Between(gx, gy, e.x, e.y) < 145) {
+          this.damageEnemy(e, 140);
+        }
+      });
+
+      this.destructibleWalls.getChildren().slice().forEach(w => {
+        if (w && w.active && Phaser.Math.Distance.Between(gx, gy, w.x, w.y) < 130) {
+          w.destroy();
+        }
+      });
+    });
+  }
+
+  useMedkit() {
+    if (this.isDead || this.isLevelCompleted) return;
+    if (this.playerStats.hp >= this.playerStats.maxHp) {
+      this.showBanner('Ya tienes la salud al máximo.', '#93c5fd');
+      return;
+    }
+    if (this.loadout.medkits <= 0) {
+      this.showBanner('No tienes botiquines. Pídele apoyo al Cabo Mamani [E] o recoge del suelo.', '#f87171');
+      return;
+    }
+    this.loadout.medkits--;
+    this.playerStats.hp = Math.min(this.playerStats.maxHp, this.playerStats.hp + 60);
+    this.updateHUD();
+    this.showBanner('Botiquín usado (+60 HP)', '#4ade80');
+  }
+
+  usePill() {
+    if (this.isDead || this.isLevelCompleted) return;
+    if (this.playerStats.hp >= this.playerStats.maxHp) {
+      this.showBanner('Ya tienes la salud al máximo.', '#93c5fd');
+      return;
+    }
+    if (this.loadout.pills <= 0) {
+      this.showBanner('No tienes pastillas militares disponibles.', '#f87171');
+      return;
+    }
+    this.loadout.pills--;
+    this.playerStats.hp = this.playerStats.maxHp;
+    this.updateHUD();
+    this.showBanner('Pastilla militar usada: ¡SALUD RESTAURADA AL 100%!', '#60a5fa');
+  }
+
+  updateBuddyPrompt() {
+    if (!this.buddy || !this.buddy.active) return;
+    const dx = this.player.x - 90 - this.buddy.x;
+    if (Math.abs(dx) > 45 && Math.abs(dx) < 650) {
+      this.buddy.body.setVelocityX(Math.sign(dx) * 145);
+      this.buddy.scaleX = Math.sign(dx);
+    } else {
+      this.buddy.body.setVelocityX(0);
+    }
+    this.buddyLabel.setPosition(this.buddy.x - 68, this.buddy.y - 62);
+  }
+
+  updateAlliesAI(time) {
+    this.allies.getChildren().forEach(ally => {
+      if (!ally || !ally.active) return;
+
+      let target = null;
+      let minDist = 560;
+      this.enemies.getChildren().forEach(enemy => {
+        if (!enemy || !enemy.active) return;
+        const d = Phaser.Math.Distance.Between(ally.x, ally.y, enemy.x, enemy.y);
+        if (d < minDist) {
+          minDist = d;
+          target = enemy;
+        }
+      });
+
+      if (target) {
+        const dir = target.x >= ally.x ? 1 : -1;
+        ally.scaleX = dir;
+        if (time - ally.lastShot > 920) {
+          ally.lastShot = time;
+          const angle = Phaser.Math.Angle.Between(ally.x, ally.y - 6, target.x, target.y - 6) + (Math.random() - 0.5) * 0.08;
+          this.spawnBullet(ally.x + dir * 18, ally.y - 6, angle, 760, 18, 'ally', 0x4ade80);
+          this.createMuzzleFlash(ally.x + dir * 22, ally.y - 6);
+        }
+      }
+    });
+  }
+
+  updateEnemiesAI(time) {
+    this.enemies.getChildren().forEach(enemy => {
+      if (!enemy || !enemy.active) return;
+
+      const playerDetectRange = this.playerStats.stealth ? 140 : 620;
+      const distPlayer = Phaser.Math.Distance.Between(enemy.x, enemy.y, this.player.x, this.player.y);
+
+      let target = null;
+      if (distPlayer < playerDetectRange && !this.isDead) {
+        target = this.player;
+      } else {
+        let bestAllyDist = 560;
+        this.allies.getChildren().forEach(ally => {
+          if (!ally || !ally.active) return;
+          const da = Phaser.Math.Distance.Between(enemy.x, enemy.y, ally.x, ally.y);
+          if (da < bestAllyDist) {
+            bestAllyDist = da;
+            target = ally;
+          }
+        });
+      }
+
+      if (target) {
+        const dir = target.x >= enemy.x ? 1 : -1;
+        enemy.scaleX = dir;
+        enemy.body.setVelocityX(0);
+
+        const baseCooldown = enemy.weaponType === 'smg' ? 740 : (enemy.weaponType === 'lmg' ? 620 : (enemy.weaponType === 'sniper' ? 1550 : 1050));
+        const fireCooldown = Math.round(baseCooldown * this.levelCfg.enemyFireMult);
+
+        if (time - enemy.lastShot > fireCooldown) {
+          enemy.lastShot = time;
+          const angle = Phaser.Math.Angle.Between(enemy.x, enemy.y - 6, target.x, target.y - 4) + (Math.random() - 0.5) * 0.1;
+          const rawDmg = enemy.weaponType === 'sniper' ? this.diffCfg.enemyDmg * 1.45 : this.diffCfg.enemyDmg;
+          const dmg = Math.round(rawDmg * this.levelCfg.enemyDmgMult);
+          this.spawnBullet(enemy.x + dir * 18, enemy.y - 6, angle, 760, dmg, 'enemy', 0xf87171);
+          this.createMuzzleFlash(enemy.x + dir * 22, enemy.y - 6);
+        }
+      } else {
+        if (Math.abs(enemy.x - enemy.patrolOrigin) > 80) {
+          enemy.facing *= -1;
+        }
+        enemy.scaleX = enemy.facing;
+        enemy.body.setVelocityX(enemy.facing * 55);
+      }
+    });
+  }
+
+  spawnBullet(x, y, angle, speed, damage, faction, color) {
+    const bullet = this.add.rectangle(x, y, 10, 3, color);
+    bullet.rotation = angle;
+    this.physics.add.existing(bullet);
+    bullet.body.setAllowGravity(false);
+    bullet.body.setMass(0.001);
+    bullet.faction = faction;
+    bullet.damage = damage;
+    bullet.hitProcessed = false;
+    this.bullets.add(bullet);
+    bullet.body.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
+
+    this.time.delayedCall(1500, () => {
+      if (bullet && bullet.active) bullet.destroy();
+    });
+  }
+
+  createMuzzleFlash(x, y) {
+    const flash = this.add.circle(x, y, 7, 0xfef08a, 0.95);
+    this.time.delayedCall(65, () => {
+      if (flash && flash.active) flash.destroy();
+    });
+  }
+
+  damageEnemy(enemy, amount) {
+    if (!enemy || !enemy.active) return;
+    enemy.hp -= amount;
+    if (enemy.hp <= 0) {
+      const ex = enemy.x;
+      const ey = enemy.y;
+      enemy.destroy();
+      this.enemiesKilledInLevel++;
+
+      const lootPool = ['ammo', 'medkit', 'part', 'attachment', 'grenade', 'pill'];
+      const chosen = lootPool[Math.floor(Math.random() * lootPool.length)];
+      this.spawnPickup(ex, ey, chosen);
+
+      const left = this.enemies.countActive(true);
+      if (left === 0) {
+        this.showBanner('¡TODOS LOS ENEMIGOS DEL SECTOR HAN SIDO ELIMINADOS! Ve a la Zona de Extracción ➔', '#4ade80');
+      }
+    }
+  }
+
+  damageAlly(ally, amount) {
+    if (!ally || !ally.active) return;
+    ally.hp -= amount;
+    if (ally.hp <= 0) {
+      const ax = ally.x;
+      const ay = ally.y;
+      const fallenName = ally.soldierName || 'Soldado Boliviano';
+      ally.destroy();
+
+      this.showBanner(`¡Aliado caído: ${fallenName}! Recoge su colgante en el suelo.`, '#fca5a5');
+      this.spawnPickup(ax, ay, 'dogtag', fallenName);
+    }
+  }
+
+  damagePlayer(amount, causeText) {
+    if (this.isDead || this.isLevelCompleted || !this.player) return;
+
+    const now = this.time.now;
+    if (now - (this.playerStats.lastHitTime || -9999) < 180) return;
+    this.playerStats.lastHitTime = now;
+    this.playerStats.hurtFlashUntil = now + 140;
+
+    this.playerStats.hp = Math.max(0, this.playerStats.hp - amount);
+    this.updateHUD();
+
+    if (this.playerStats.hp <= 0) {
+      this.triggerPlayerDeath(causeText);
+    }
+  }
+
+  triggerPlayerDeath(causeText) {
+    if (this.isDead) return;
+    this.isDead = true;
+    this.physics.pause();
+
+    persistentState = cloneLoadout(this.loadout);
+    Object.values(persistentState.weapons).forEach(w => {
+      w.mag = w.magSize;
+      if (w.reserve < w.magSize) w.reserve = w.magSize * 2;
+    });
+
+    document.getElementById('death-sector-subtitle').textContent = `${this.levelCfg.name} — 18/05/2031`;
+    document.getElementById('death-reason-text').textContent = causeText || 'Caído en combate en La Paz.';
+    document.getElementById('death-overlay').classList.remove('hidden');
+  }
+
+  /* =========================================
+     PANTALLA AL COMPLETAR UN NIVEL
+     ========================================= */
+  triggerLevelComplete() {
+    if (this.isLevelCompleted || this.isDead) return;
+    this.isLevelCompleted = true;
+    this.physics.pause();
+
+    // Guardar progreso del arsenal y suministros para el siguiente nivel
+    this.loadout.checkpoint = { x: 260, y: 550 };
+    Object.values(this.loadout.weapons).forEach(w => {
+      w.mag = w.magSize;
+      w.reserve = Math.max(w.reserve, w.magSize * 2);
+    });
+    persistentState = cloneLoadout(this.loadout);
+
+    const hasNextLevel = currentLevelIndex + 1 < LEVELS_CONFIG.length;
+    const nextCfg = hasNextLevel ? LEVELS_CONFIG[currentLevelIndex + 1] : null;
+
+    document.getElementById('lvl-complete-badge').textContent = `${this.levelCfg.name} COMPLETADO`;
+    document.getElementById('stat-level-cleared').textContent = `Nivel ${this.levelCfg.levelNum}`;
+    document.getElementById('stat-enemies-killed').textContent = `${this.enemiesKilledInLevel}`;
+    document.getElementById('stat-next-level').textContent = hasNextLevel
+      ? `Nivel ${nextCfg.levelNum} (${nextCfg.enemies.length} enemigos)`
+      : '¡Campaña Completada!';
+
+    const nextBtn = document.getElementById('btn-lvl-next');
+    if (hasNextLevel) {
+      nextBtn.style.display = 'inline-block';
+      nextBtn.textContent = 'SIGUIENTE NIVEL';
+    } else {
+      nextBtn.style.display = 'none';
+      document.getElementById('lvl-complete-desc').textContent =
+        'Has liberado los 4 sectores urbanos de La Paz y sostenido la línea del frente. ¡Misión cumplida!';
+    }
+
+    document.getElementById('level-complete-overlay').classList.remove('hidden');
+  }
+
+  spawnPickup(x, y, type, extraData = null) {
+    const colors = {
+      ammo: 0xfacc15,
+      medkit: 0x22c55e,
+      pill: 0x3b82f6,
+      grenade: 0x4d7c0f,
+      part: 0xf97316,
+      attachment: 0xa855f7,
+      dogtag: 0x94a3b8
+    };
+    const item = this.add.rectangle(x, y, 16, 16, colors[type] || 0xffffff);
+    item.setStrokeStyle(2, 0xffffff);
+    this.physics.add.existing(item);
+    item.body.setGravityY(600);
+    item.body.setBounce(0.2);
+    item.pickupType = type;
+    item.extraData = extraData;
+    this.pickups.add(item);
+  }
+
+  collectPickup(item) {
+    const t = item.pickupType;
+    const extra = item.extraData;
+    item.destroy();
+
+    if (t === 'ammo') {
+      Object.values(this.loadout.weapons).forEach(w => { w.reserve += w.magSize; });
+      this.showBanner('Recogiste munición para tus 6 armas', '#fde047');
+    } else if (t === 'medkit') {
+      this.loadout.medkits++;
+      this.showBanner('Recogiste un Botiquín (+60 HP) — Pulsa [Q] para curarte', '#4ade80');
+    } else if (t === 'pill') {
+      this.loadout.pills++;
+      this.showBanner('Recogiste Pastillas Militares (100% HP) — Pulsa [P] para curarte', '#60a5fa');
+    } else if (t === 'grenade') {
+      this.loadout.grenades++;
+      this.showBanner('Recogiste una Granada [G]', '#a3e635');
+    } else if (t === 'part') {
+      this.loadout.upgradeParts++;
+      this.showBanner('Recogiste Piezas de Mejora [Pulsa I]', '#fb923c');
+    } else if (t === 'attachment') {
+      this.loadout.attachments++;
+      this.showBanner('Recogiste un Accesorio de Arma [Pulsa I]', '#c084fc');
+    } else if (t === 'dogtag') {
+      const name = extra || 'Soldado Aliado';
+      if (!this.loadout.dogtags.includes(name)) {
+        this.loadout.dogtags.push(name);
+      }
+      this.showBanner(`Colgante recogido: ${name}`, '#cbd5e1');
+    }
+    this.updateHUD();
+  }
+
+  updateAtmosphere(dt) {
+    this.helicopters.forEach(h => {
+      h.x += h.speed * dt;
+      if (h.x > this.worldWidth + 120) h.x = -120;
+    });
+
+    this.tanks.forEach(tk => {
+      tk.timer += dt * 1000;
+      if (tk.timer > 3200) {
+        tk.timer = 0;
+        const flash = this.add.circle(tk.x, tk.y, 16, 0xfb923c, 0.9);
+        this.tweens.add({ targets: flash, scale: 2.2, alpha: 0, duration: 240, onComplete: () => flash.destroy() });
+      }
+    });
+  }
+
+  showBanner(msg, color = '#fde047') {
+    if (!this.bannerText) return;
+    this.bannerText.setColor(color);
+    this.bannerText.setText(msg);
+  }
+
+  toggleInventoryModal(forceState = null) {
+    if (this.isDead || this.isLevelCompleted) return;
+    const modal = document.getElementById('inventory-modal');
+    const shouldOpen = forceState !== null ? forceState : modal.classList.contains('hidden');
+
+    if (shouldOpen) {
+      this.isPaused = true;
+      this.physics.pause();
+      this.renderInventoryUI();
+      modal.classList.remove('hidden');
+    } else {
+      this.isPaused = false;
+      this.physics.resume();
+      modal.classList.add('hidden');
+    }
+  }
+
+  renderInventoryUI() {
+    document.getElementById('inv-medkits').textContent = this.loadout.medkits;
+    document.getElementById('inv-pills').textContent = this.loadout.pills;
+    document.getElementById('inv-grenades').textContent = this.loadout.grenades;
+    document.getElementById('inv-parts').textContent = this.loadout.upgradeParts;
+    document.getElementById('inv-mods').textContent = this.loadout.attachments;
+
+    const list = document.getElementById('weapons-upgrade-list');
+    list.innerHTML = '';
+
+    [1, 2, 3, 4, 5, 6].forEach(slot => {
+      const w = this.loadout.weapons[slot];
+      const card = document.createElement('div');
+      card.className = 'inv-card';
+      card.innerHTML = `
+        <h4>[${slot}] ${w.name} — Nivel ${w.level}</h4>
+        <p>Daño base: ${w.damage} | Cargador: ${w.magSize} | Accesorio: ${w.mod || 'Ninguno'}</p>
+        <button class="small-btn" ${this.loadout.upgradeParts <= 0 ? 'disabled' : ''} onclick="window.upgradeWeaponSlot(${slot})">
+          Mejorar Nivel (+25% Daño) [1 Pieza]
+        </button>
+        <button class="small-btn" style="background:#7c3aed;" ${this.loadout.attachments <= 0 ? 'disabled' : ''} onclick="window.modWeaponSlot(${slot})">
+          Modificar Accesorio [1 Accesorio]
+        </button>
+      `;
+      list.appendChild(card);
+    });
+
+    const tagsDiv = document.getElementById('dogtag-list');
+    if (this.loadout.dogtags.length === 0) {
+      tagsDiv.innerHTML = '<div style="color:#6b7280;">Aún no has recogido colgantes de identificación.</div>';
+    } else {
+      tagsDiv.innerHTML = this.loadout.dogtags.map(n => `<div class="dogtag-item">✝ Colgante: <b>${n}</b> — Caído en La Paz</div>`).join('');
+    }
+  }
+
+  setupModalButtons() {
+    window.upgradeWeaponSlot = (slot) => {
+      if (this.loadout.upgradeParts <= 0) return;
+      this.loadout.upgradeParts--;
+      const w = this.loadout.weapons[slot];
+      w.level++;
+      w.magSize += Math.max(2, Math.round(w.magSize * 0.15));
+      w.mag = w.magSize;
+      persistentState = cloneLoadout(this.loadout);
+      this.renderInventoryUI();
+    };
+
+    window.modWeaponSlot = (slot) => {
+      if (this.loadout.attachments <= 0) return;
+      this.loadout.attachments--;
+      const w = this.loadout.weapons[slot];
+      w.mod = w.mod === 'Mira ACOG' ? 'Silenciador Táctico' : 'Mira ACOG';
+      persistentState = cloneLoadout(this.loadout);
+      this.renderInventoryUI();
+    };
+  }
+}
+
+/* =========================================
+   CONTROLADORES DE INTERFAZ Y ARRANQUE
+   ========================================= */
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+
+document.querySelectorAll('.diff-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedDifficulty = btn.dataset.diff;
+  });
+});
+
+function launchGame() {
+  if (gameInstance) {
+    gameInstance.destroy(true);
+    gameInstance = null;
+  }
+  gameInstance = new Phaser.Game({
+    type: Phaser.AUTO,
+    width: 1280,
+    height: 720,
+    parent: 'game-container',
+    physics: {
+      default: 'arcade',
+      arcade: { debug: false }
+    },
+    scene: [BootScene, FrontlineScene]
+  });
+}
+
+function returnToMainMenu() {
+  document.getElementById('death-overlay').classList.add('hidden');
+  document.getElementById('level-complete-overlay').classList.add('hidden');
+  document.getElementById('loading-overlay').classList.add('hidden');
+  document.getElementById('inventory-modal').classList.add('hidden');
+  document.getElementById('menu-overlay').classList.remove('hidden');
+  if (gameInstance) {
+    gameInstance.destroy(true);
+    gameInstance = null;
+  }
+}
+
+document.getElementById('btn-start').addEventListener('click', () => {
+  document.getElementById('menu-overlay').classList.add('hidden');
+  currentLevelIndex = 0;
+  persistentState = DEFAULT_LOADOUT();
+  launchGame();
+});
+
+// Botones pantalla de muerte
+document.getElementById('btn-restart').addEventListener('click', () => {
+  document.getElementById('death-overlay').classList.add('hidden');
+  launchGame();
+});
+document.getElementById('btn-menu').addEventListener('click', returnToMainMenu);
+
+// Botones pantalla de nivel completado ("felicitaciones sobreviviste, por ahora...")
+document.getElementById('btn-lvl-restart').addEventListener('click', () => {
+  document.getElementById('level-complete-overlay').classList.add('hidden');
+  persistentState.checkpoint = { x: 260, y: 550 };
+  launchGame();
+});
+
+document.getElementById('btn-lvl-next').addEventListener('click', () => {
+  document.getElementById('level-complete-overlay').classList.add('hidden');
+  if (currentLevelIndex + 1 < LEVELS_CONFIG.length) {
+    currentLevelIndex++;
+  }
+  persistentState.checkpoint = { x: 260, y: 550 };
+  launchGame();
+});
+
+document.getElementById('btn-lvl-menu').addEventListener('click', returnToMainMenu);
+
+// Botones inventario
+document.getElementById('btn-close-inv').addEventListener('click', () => {
+  const sc = gameInstance && gameInstance.scene.getScene('FrontlineScene');
+  if (sc) sc.toggleInventoryModal(false);
+});
+
+document.getElementById('btn-use-medkit').addEventListener('click', () => {
+  const sc = gameInstance && gameInstance.scene.getScene('FrontlineScene');
+  if (sc) { sc.useMedkit(); sc.renderInventoryUI(); }
+});
+
+document.getElementById('btn-use-pill').addEventListener('click', () => {
+  const sc = gameInstance && gameInstance.scene.getScene('FrontlineScene');
+  if (sc) { sc.usePill(); sc.renderInventoryUI(); }
+});
+</script>
+</body>
+</html>

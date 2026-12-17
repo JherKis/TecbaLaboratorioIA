@@ -1,0 +1,1 @@
+Isometric pixel art of a large three-story Craftsman style mansion, olive green wooden shingle siding, stone foundation and wrap-around front porch with wooden pillars, dormer windows, stone chimney, lush front garden with hydrangeas and flowers, paved driveway, tall green trees, warm golden hour sunset lighting, fluffy clouds, 16-bit RPG style, detailed, vibrant colors

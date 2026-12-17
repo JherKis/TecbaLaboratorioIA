@@ -1,0 +1,1500 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Valleclaro - El Festival de la Cosecha</title>
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #1a1417;
+  font-family: 'Courier New', Courier, monospace;
+  color: #3e2723;
+  overflow: hidden;
+  image-rendering: pixelated;
+}
+#game-container {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, #2c2023 0%, #140e10 100%);
+}
+canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  max-width: 100%;
+  max-height: 100%;
+  border: 6px solid #4e3324;
+  border-radius: 3px;
+  box-shadow: 0 18px 42px rgba(0,0,0,0.85);
+}
+#ui { position: fixed; inset: 0; pointer-events: none; }
+
+.panel {
+  pointer-events: auto;
+  background: #f2e4c3;
+  border: 4px solid #593a27;
+  box-shadow: inset -2px -2px 0px #c7b282, inset 2px 2px 0px #fff9e6, 0 4px 10px rgba(0,0,0,0.45);
+  padding: 9px 11px;
+  border-radius: 2px;
+}
+
+#topRightCorner {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  z-index: 30;
+}
+button {
+  pointer-events: auto;
+  border: 3px solid #543623;
+  background: #d8ba82;
+  color: #321c0e;
+  padding: 7px 10px;
+  font-family: 'Courier New', monospace;
+  font-weight: bold;
+  font-size: 11px;
+  cursor: pointer;
+  border-radius: 2px;
+  box-shadow: inset -2px -2px 0px #a6824b, inset 2px 2px 0px #fff2cf, 0 3px 0px #2b180e;
+}
+button:hover { background: #e6cb95; }
+button:active { transform: translateY(2px); box-shadow: none; }
+button.active-opt {
+  background: #b86f49;
+  color: #fff;
+  border-color: #2b180e;
+}
+
+#doorBtn {
+  background: #e3b974;
+  font-size: 12px;
+  padding: 8px 12px;
+}
+
+/* HUD + Diario de Misiones */
+#leftStack {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 268px;
+  z-index: 28;
+}
+#hud, #questBox {
+  font-size: 11px;
+  font-weight: bold;
+  color: #422616;
+}
+.hud-title {
+  font-size: 11px;
+  border-bottom: 2px solid #8c6240;
+  padding-bottom: 3px;
+  margin-bottom: 5px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.badge-active {
+  background: #4e7a3c;
+  color: #fff;
+  padding: 1px 5px;
+  font-size: 9px;
+  border-radius: 2px;
+}
+.bar-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.bar-label { width: 56px; font-size: 10px; }
+.track {
+  flex: 1;
+  height: 9px;
+  background: #382216;
+  border: 1px solid #6e4d37;
+  padding: 1px;
+}
+.fill { height: 100%; width: 100%; transition: width 0.2s ease; }
+
+.quest-item {
+  margin: 5px 0;
+  padding: 4px 6px;
+  background: #e8d6ad;
+  border-left: 3px solid #8c6240;
+  font-size: 10px;
+}
+.quest-item.done {
+  border-left-color: #3f7332;
+  color: #3f7332;
+  text-decoration: line-through;
+  opacity: 0.85;
+}
+.quest-item.current {
+  border-left-color: #b53838;
+  background: #f7ebd0;
+}
+.quest-sub {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  color: #6b4a2e;
+  margin-top: 2px;
+}
+
+#decorBar {
+  display: none;
+  width: 225px;
+  font-size: 10px;
+}
+#decorBar .grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 6px;
+}
+#decorBar button { font-size: 10px; padding: 5px 4px; }
+
+#location-banner {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translate(-50%, -70px);
+  border: 4px solid #543623;
+  background: #f2e4c3;
+  padding: 7px 20px;
+  font-weight: bold;
+  font-size: 13px;
+  color: #3d2111;
+  opacity: 0;
+  transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.35s ease;
+  z-index: 25;
+  box-shadow: 0 5px 12px rgba(0,0,0,0.35);
+}
+#location-banner.show {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+
+#message {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  width: 430px;
+  font-size: 11px;
+  font-weight: bold;
+}
+#help {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  width: 340px;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+/* Modal de Diálogo y Menú de Cocina */
+#dialog, #bakeryModal, #rewardModal {
+  display: none;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(500px, 92vw);
+  z-index: 45;
+  border: 5px solid #4a2e1b;
+  background: #f5e8ca;
+}
+#dialog {
+  top: auto;
+  bottom: 78px;
+  transform: translateX(-50%);
+  width: min(580px, 92vw);
+}
+#dialog h3, #bakeryModal h3, #rewardModal h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: #9c2e19;
+  border-bottom: 2px solid #c4a472;
+  padding-bottom: 4px;
+}
+#dialog p { margin: 0 0 10px; font-size: 12px; line-height: 1.45; }
+
+.recipe-box {
+  background: #e8d5aa;
+  border: 2px solid #8c6240;
+  padding: 8px;
+  margin: 8px 0;
+  font-size: 11px;
+}
+.ing-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 3px 0;
+  border-bottom: 1px dashed #b59465;
+}
+#bakeProgressWrap {
+  display: none;
+  margin: 10px 0;
+}
+#festivalBanner {
+  display: none;
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: #3d2111f2;
+  color: #ffe28a;
+  border: 5px solid #e3b454;
+  padding: 18px 34px;
+  text-align: center;
+  z-index: 50;
+  box-shadow: 0 14px 36px rgba(0,0,0,0.7);
+}
+#festivalBanner h2 { margin: 0 0 6px; font-size: 22px; letter-spacing: 2px; }
+#festivalBanner p { margin: 0; font-size: 13px; color: #fff6db; }
+</style>
+</head>
+<body>
+<div id="game-container"></div>
+
+<div id="ui">
+  <div id="leftStack">
+    <div id="hud" class="panel">
+      <div class="hud-title"><span>🌾 VALLECLARO</span><span id="timeLabel">☀️ Tarde</span></div>
+      <div class="bar-row"><span class="bar-label">ENERGÍA</span><div class="track"><div id="energia" class="fill" style="background:#348558"></div></div></div>
+      <div id="money" style="margin-top:5px; border-top:1px dashed #9e7b56; padding-top:4px;">🪙 150g • Otoño Día 14</div>
+      <div id="inventory" style="margin-top:3px; color:#5e3e22; font-size:10px;">🍎 0 | 🎃 0 | 🥧 Pastel: No</div>
+    </div>
+
+    <div id="questBox" class="panel">
+      <div class="hud-title">
+        <span>📜 DIARIO DE MISIONES</span>
+        <span id="questBadge" class="badge-active">ACTIVA</span>
+      </div>
+      <div style="font-size:11px; color:#3b2010;">El festival de la cosecha</div>
+      <div style="font-size:9px; color:#6b4a2e; margin-bottom:4px;">Ayuda al alcalde a preparar la celebración anual.</div>
+      <div class="bar-row">
+        <span style="font-size:9px;">PROGRESO</span>
+        <div class="track"><div id="questBar" class="fill" style="background:#c97b32; width:0%"></div></div>
+        <span id="questTotal" style="font-size:10px;">0/13</span>
+      </div>
+
+      <div id="q1" class="quest-item current">
+        <div>1. Recolectar 5 manzanas</div>
+        <div class="quest-sub"><span>Huerto de Valleclaro</span><span id="q1Count">0/5</span></div>
+      </div>
+      <div id="q2" class="quest-item">
+        <div>2. Conseguir 3 calabazas</div>
+        <div class="quest-sub"><span>Granja de Don Mateo</span><span id="q2Count">0/3</span></div>
+      </div>
+      <div id="q3" class="quest-item">
+        <div>3. Preparar un pastel de frutas</div>
+        <div class="quest-sub"><span>Panadería de Valleclaro</span><span id="q3Count">0/1</span></div>
+      </div>
+      <div id="q4" class="quest-item">
+        <div>4. Ayudar a decorar la plaza</div>
+        <div class="quest-sub"><span>Plaza central</span><span id="q4Count">0/4</span></div>
+      </div>
+
+      <button onclick="resetFestivalQuest()" style="width:100%; margin-top:5px; font-size:9px; padding:4px;">🔄 Reiniciar demostración</button>
+    </div>
+  </div>
+
+  <div id="location-banner">PLAZA CENTRAL DE VALLECLARO</div>
+
+  <div id="topRightCorner">
+    <button id="doorBtn" onclick="nextScene()" title="Cambiar de escena">🚪 PUERTA (Siguiente Escena)</button>
+    <div id="decorBar" class="panel">
+      <strong>🏛️ DECORAR SALA COMÚN</strong>
+      <div class="grid">
+        <button id="dec-rug" class="active-opt" onclick="selectDecor('rug')">Alfombra</button>
+        <button id="dec-plant" onclick="selectDecor('plant')">Maceta</button>
+        <button id="dec-lamp" onclick="selectDecor('lamp')">Farol</button>
+        <button id="dec-bench" onclick="selectDecor('bench')">Banca</button>
+        <button id="dec-scarecrow" onclick="selectDecor('scarecrow')" style="display:none;">Espantapájaros</button>
+        <button id="dec-harvestlamp" onclick="selectDecor('harvestlamp')" style="display:none;">Farol Cosecha</button>
+      </div>
+      <button onclick="clearDecor()" style="width:100%; margin-top:5px; background:#9e4949; color:#fff;">Limpiar decoración</button>
+    </div>
+  </div>
+
+  <!-- Diálogo narrativo -->
+  <div id="dialog" class="panel">
+    <h3 id="dialogTitle">Alcalde Tomás</h3>
+    <p id="dialogText"></p>
+    <button onclick="closeDialog()">CONTINUAR</button>
+  </div>
+
+  <!-- Menú de Cocina de la Panadería (Fase 3) -->
+  <div id="bakeryModal" class="panel">
+    <h3>🥧 PANADERÍA DE VALLECLARO - MENÚ DE COCINA</h3>
+    <div style="font-size:11px;">Receta: <b>Pastel de frutas otoñal</b></div>
+    <div class="recipe-box">
+      <div class="ing-row"><span>🍎 Manzanas (Fase 1)</span><span id="ing-apples">0 / 3</span></div>
+      <div class="ing-row"><span>🌾 Harina (La proporciona la panadera)</span><span>1 / 1 ✔</span></div>
+      <div class="ing-row"><span>🧂 Azúcar (La proporciona la panadera)</span><span>1 / 1 ✔</span></div>
+      <div class="ing-row"><span>🫐 Puñado de bayas (Lo proporciona la panadera)</span><span>1 / 1 ✔</span></div>
+    </div>
+    <div id="bakeProgressWrap">
+      <div id="bakeStatusText" style="font-size:11px; font-weight:bold; margin-bottom:4px;">🔥 Horneando pastel de frutas...</div>
+      <div class="track" style="height:14px;"><div id="bakeFill" class="fill" style="background:#d97b29; width:0%"></div></div>
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;">
+      <button id="bakeConfirmBtn" onclick="startBakingPie()">Confirmar elaboración</button>
+      <button id="bakeCollectBtn" onclick="collectBakedPie()" style="display:none; background:#4e7a3c; color:#fff;">Recoger pastel terminado</button>
+      <button onclick="closeBakeryModal()">Cerrar</button>
+    </div>
+  </div>
+
+  <!-- Modal de Recompensas (Paso 5) -->
+  <div id="rewardModal" class="panel">
+    <h3>🎉 ¡MISIÓN COMPLETADA! - RECOMPENSAS OBTENIDAS</h3>
+    <div class="recipe-box">
+      <div class="ing-row"><span>🪙 <b>500 monedas</b></span><span>Recompensa económica</span></div>
+      <div class="ing-row"><span>🎃 <b>Espantapájaros otoñal</b></span><span>Objeto decorativo exclusivo</span></div>
+      <div class="ing-row"><span>🏮 <b>Farol de la cosecha</b></span><span>Objeto decorativo exclusivo</span></div>
+      <div class="ing-row"><span>✨ <b>Acceso al festival</b></span><span>Evento especial desbloqueado</span></div>
+    </div>
+    <div style="text-align:right;">
+      <button onclick="startFestivalFinale()" style="background:#b53838; color:#fff;">¡COMENZAR EL FESTIVAL!</button>
+    </div>
+  </div>
+
+  <!-- Cartel Final del Festival (Paso 6) -->
+  <div id="festivalBanner">
+    <h2>¡FELIZ FESTIVAL!</h2>
+    <p>Valleclaro celebra gracias a ti.</p>
+  </div>
+
+  <div id="message" class="panel">Habla con el Alcalde Tomás en la Plaza Central (pulsa ALT cerca de él).</div>
+  <div id="help" class="panel">
+    <b>Flechas:</b> Mover | <b>D:</b> Correr | <b>ALT:</b> Interactuar / Recoger / Decorar<br>
+    <b>G:</b> Acción rápida | <b>Puerta Sup. Der.:</b> Cambiar entre ubicaciones
+  </div>
+</div>
+
+<script>
+const config = {
+  type: Phaser.AUTO,
+  parent: 'game-container',
+  width: 960,
+  height: 600,
+  pixelArt: true,
+  roundPixels: true,
+  backgroundColor: '#1a1417',
+  physics: {
+    default: 'arcade',
+    arcade: { debug: false }
+  },
+  scene: { create, update }
+};
+
+const game = new Phaser.Game(config);
+
+let world, player, keys, sceneGroup;
+let sceneName = 'plaza';
+let facing = 'down';
+let walkCycle = 0;
+let isTransitioning = false;
+let transitionOverlay = null;
+let actionCooldown = 0;
+
+let money = 150, energy = 95;
+let apples = 0, pumpkins = 0, hasFruitPie = false;
+let objects = [];
+let selectedDecor = 'rug';
+let squirrelSprite = null;
+let festivalActive = false;
+
+// Estado completo de la misión "El festival de la cosecha"
+const festival = {
+  accepted: false,
+  applesCollected: 0,      // Fase 1: 0/5
+  squirrelShown: false,
+  gardenerTalked: false,   // Fase 2: hablar con jardinero
+  pumpkinsCollected: 0,    // Fase 2: 0/3
+  bakerTalked: false,      // Fase 3: hablar con panadera
+  pieBaked: false,         // Fase 3: 0/1
+  decor: {
+    pumpkins: false,       // Tarea 4.1
+    garlands: false,       // Tarea 4.2
+    pie: false,            // Tarea 4.3
+    lights: false          // Tarea 4.4
+  },
+  rewarded: false
+};
+
+// Árboles del Huerto de Valleclaro (Fase 1)
+let appleTrees = [
+  { id: 0, x: 250, y: 210, hasApple: true },
+  { id: 1, x: 430, y: 190, hasApple: true },
+  { id: 2, x: 630, y: 210, hasApple: true },
+  { id: 3, x: 320, y: 380, hasApple: true },
+  { id: 4, x: 560, y: 390, hasApple: true }
+];
+
+// Calabazas de la Granja de Don Mateo (Fase 2)
+let pumpkinPatches = [
+  { id: 0, x: 360, y: 300, harvested: false },
+  { id: 1, x: 480, y: 300, harvested: false },
+  { id: 2, x: 600, y: 300, harvested: false }
+];
+
+let commonDecorations = [
+  { type: 'rug', x: 480, y: 310 },
+  { type: 'plant', x: 240, y: 185 },
+  { type: 'lamp', x: 720, y: 185 }
+];
+
+const SCENE_ORDER = ['plaza', 'huerto', 'granja', 'panaderia', 'sala', 'comun'];
+const SCENE_LABELS = {
+  plaza: 'PLAZA CENTRAL DE VALLECLARO',
+  huerto: 'HUERTO DE VALLECLARO (FASE 1)',
+  granja: 'GRANJA DE DON MATEO (FASE 2)',
+  panaderia: 'PANADERÍA DE VALLECLARO (FASE 3)',
+  sala: 'CASA DEL JUGADOR',
+  comun: 'SALA COMÚN DEL PUEBLO'
+};
+
+const NPCS = {
+  tomas:   { name: 'Alcalde Tomás', role: 'Alcalde',   shirt: 0x3b5978, hair: 0x5c5552, hat: 'mayor' },
+  pedro:   { name: 'Pedro',         role: 'Huerto',    shirt: 0x4d733e, hair: 0x6b4426, hat: 'straw' },
+  luna:    { name: 'Luna',          role: 'Jardinera', shirt: 0x8a6599, hair: 0xc48b45, hat: 'flower' },
+  marta:   { name: 'Marta',         role: 'Panadera',  shirt: 0xc97b53, hair: 0x8c4a2b, hat: 'chef' },
+  elena:   { name: 'Elena',         role: 'Vecina',    shirt: 0x7d3b52, hair: 0x4a2e22, hat: 'ribbon' },
+  rosa:    { name: 'Rosa',          role: 'Voluntaria',shirt: 0xb5586d, hair: 0x543324, hat: 'none' }
+};
+
+function create() {
+  world = this;
+  sceneGroup = this.add.group();
+
+  player = this.physics.add.sprite(480, 420, null);
+  player.setSize(22, 16);
+  player.setOffset(-11, 4);
+  player.setCollideWorldBounds(true);
+  player.setDepth(20);
+
+  player.visual = this.add.container(480, 420);
+  player.visual.setDepth(20);
+  drawFarmer();
+
+  keys = this.input.keyboard.addKeys({
+    up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT',
+    run: 'D', interact: 'ALT', action: 'G'
+  });
+
+  transitionOverlay = this.add.graphics();
+  transitionOverlay.fillStyle(0x120d10, 1);
+  transitionOverlay.fillRect(0, 0, 960, 600);
+  transitionOverlay.setDepth(100);
+  transitionOverlay.setAlpha(0);
+
+  this.input.on('pointerdown', (pointer) => {
+    if (sceneName !== 'comun' || isTransitioning) return;
+    if (pointer.x > 700 && pointer.y < 260) return;
+    if (pointer.x < 175 || pointer.x > 785 || pointer.y < 130 || pointer.y > 495) return;
+
+    const existingIdx = commonDecorations.findIndex(
+      item => Math.hypot(item.x - pointer.x, item.y - pointer.y) < 32
+    );
+    if (existingIdx !== -1) {
+      commonDecorations.splice(existingIdx, 1);
+      setMessage('Retiraste un adorno de la Sala Común.');
+    } else {
+      commonDecorations.push({
+        type: selectedDecor,
+        x: Math.round(pointer.x),
+        y: Math.round(pointer.y)
+      });
+      setMessage('Decoraste la Sala Común.');
+    }
+    renderScene('comun');
+  });
+
+  renderScene('plaza');
+  updateHUD();
+  updateQuestHUD();
+}
+
+/* --- DIBUJO DE PERSONAJES PIXEL ART --- */
+
+function drawFarmer() {
+  player.visual.removeAll(true);
+  const g = world.add.graphics();
+  const bob = Math.sin(walkCycle) * 2;
+  const step = Math.sin(walkCycle) * 3.5;
+
+  g.fillStyle(0x1f1618, 0.3);
+  g.fillEllipse(0, 15, 24, 9);
+
+  g.fillStyle(0x4a2e1b, 1);
+  g.fillRect(-8, 9 + step, 6, 6);
+  g.fillRect(2, 9 - step, 6, 6);
+
+  const torsoY = -4 + bob * 0.5;
+  g.fillStyle(0x3f5673, 1);
+  g.fillRect(-10, torsoY + 1, 20, 12);
+  g.fillStyle(0x8c4a32, 1);
+  g.fillRect(-8, torsoY - 1, 16, 4);
+  g.fillStyle(0x28384d, 1);
+  g.fillRect(-7, torsoY + 1, 3, 10);
+  g.fillRect(4, torsoY + 1, 3, 10);
+
+  g.fillStyle(0x8c4a32, 1);
+  g.fillRect(-13, torsoY + 1 - step * 0.4, 3, 8);
+  g.fillRect(10, torsoY + 1 + step * 0.4, 3, 8);
+
+  const headY = -15 + bob;
+  g.fillStyle(0xf5d2b5, 1);
+  g.fillRect(-9, headY - 7, 18, 15);
+
+  g.fillStyle(0x6e4226, 1);
+  g.fillRect(-10, headY - 9, 20, 6);
+  if (facing === 'up') {
+    g.fillRect(-10, headY - 8, 20, 14);
+  } else {
+    g.fillRect(-10, headY - 5, 3, 10);
+    g.fillRect(7, headY - 5, 3, 10);
+  }
+
+  if (facing !== 'up') {
+    const ox = facing === 'left' ? -2 : facing === 'right' ? 2 : 0;
+    g.fillStyle(0x261710, 1);
+    g.fillRect(-5 + ox, headY + 1, 2, 3);
+    g.fillRect(3 + ox, headY + 1, 2, 3);
+  }
+
+  g.fillStyle(0xd9b266, 1);
+  g.fillRect(-13, headY - 10, 26, 3);
+  g.fillStyle(0xc2994c, 1);
+  g.fillRect(-8, headY - 14, 16, 4);
+  g.fillStyle(0x9e3d2b, 1);
+  g.fillRect(-8, headY - 11, 16, 1);
+
+  player.visual.add(g);
+}
+
+function drawNPC(g, npcKey, x, y, showMark = false) {
+  const info = NPCS[npcKey];
+  g.fillStyle(0x1f1618, 0.3);
+  g.fillEllipse(x, y + 15, 24, 9);
+
+  g.fillStyle(0x3d2618, 1);
+  g.fillRect(x - 7, y + 9, 5, 6);
+  g.fillRect(x + 2, y + 9, 5, 6);
+
+  g.fillStyle(info.shirt, 1);
+  g.fillRect(x - 10, y - 4, 20, 13);
+  g.fillRect(x - 13, y - 3, 3, 8);
+  g.fillRect(x + 10, y - 3, 3, 8);
+
+  const headY = y - 15;
+  g.fillStyle(0xf5d2b5, 1);
+  g.fillRect(x - 9, headY - 7, 18, 15);
+
+  g.fillStyle(info.hair, 1);
+  g.fillRect(x - 10, headY - 9, 20, 6);
+  g.fillRect(x - 10, headY - 5, 3, 11);
+  g.fillRect(x + 7, headY - 5, 3, 11);
+
+  g.fillStyle(0x261710, 1);
+  g.fillRect(x - 5, headY + 1, 2, 3);
+  g.fillRect(x + 3, headY + 1, 2, 3);
+
+  if (info.hat === 'mayor') {
+    g.fillStyle(0x2e2a28, 1);
+    g.fillRect(x - 12, headY - 10, 24, 3);
+    g.fillRect(x - 8, headY - 16, 16, 6);
+    g.fillStyle(0xd9a13b, 1);
+    g.fillRect(x - 8, headY - 12, 16, 2);
+  } else if (info.hat === 'straw') {
+    g.fillStyle(0xd9b266, 1);
+    g.fillRect(x - 12, headY - 10, 24, 3);
+    g.fillRect(x - 7, headY - 14, 14, 4);
+  } else if (info.hat === 'chef') {
+    g.fillStyle(0xfaf6ee, 1);
+    g.fillRect(x - 8, headY - 15, 16, 7);
+  } else if (info.hat === 'flower') {
+    g.fillStyle(0xe37b95, 1);
+    g.fillRect(x + 6, headY - 10, 5, 5);
+  } else if (info.hat === 'ribbon') {
+    g.fillStyle(0xd9a13b, 1);
+    g.fillRect(x - 4, headY - 11, 8, 3);
+  }
+
+  const label = world.add.text(x, y - 34, `${info.name}`, {
+    fontSize: '10px',
+    fontFamily: 'Courier New',
+    fontWeight: 'bold',
+    color: '#381e0e',
+    backgroundColor: '#f2e4c3ee',
+    padding: { x: 4, y: 1 }
+  }).setOrigin(0.5);
+  sceneGroup.add(label);
+
+  if (showMark) {
+    const mark = world.add.text(x, y - 50, '!', {
+      fontSize: '13px',
+      fontFamily: 'Courier New',
+      fontWeight: 'bold',
+      color: '#fff',
+      backgroundColor: '#b53838',
+      padding: { x: 5, y: 1 }
+    }).setOrigin(0.5);
+    sceneGroup.add(mark);
+  }
+}
+
+/* --- ELEMENTOS DE ENTORNO PIXEL ART --- */
+
+function drawCheckeredTile(g, x, y, w, h, c1, c2, size = 32) {
+  g.fillStyle(c1, 1);
+  g.fillRect(x, y, w, h);
+  g.fillStyle(c2, 1);
+  for (let ty = y; ty < y + h; ty += size) {
+    for (let tx = x; tx < x + w; tx += size) {
+      if ((Math.floor(tx / size) + Math.floor(ty / size)) % 2 === 0) {
+        g.fillRect(tx, ty, Math.min(size, x + w - tx), Math.min(size, y + h - ty));
+      }
+    }
+  }
+}
+
+function drawWoodPlanks(g, x, y, w, h) {
+  g.fillStyle(0xb88656, 1);
+  g.fillRect(x, y, w, h);
+  g.fillStyle(0x996b3f, 0.55);
+  for (let ty = y; ty < y + h; ty += 16) {
+    g.fillRect(x, ty, w, 2);
+    for (let tx = x + ((ty / 16) % 2) * 28; tx < x + w; tx += 56) {
+      g.fillRect(tx, ty, 2, Math.min(16, y + h - ty));
+    }
+  }
+}
+
+function drawWalls(g, x, y, w, h) {
+  g.fillStyle(0x4a2c18, 1);
+  g.fillRect(x, y, w, 26);
+  g.fillStyle(0x784b2c, 1);
+  g.fillRect(x + 4, y + 4, w - 8, 18);
+  g.fillStyle(0x4a2c18, 1);
+  g.fillRect(x, y, 18, h);
+  g.fillRect(x + w - 18, y, 18, h);
+  g.fillRect(x, y + h - 16, w, 16);
+}
+
+function drawDoor(g, x, y, label, orientation = 'top') {
+  g.fillStyle(0x211510, 0.35);
+  g.fillRect(x - 24, y - 14, 48, 28);
+  g.fillStyle(0x472814, 1);
+  g.fillRect(x - 24, y - 16, 48, 26);
+  g.fillStyle(0x965f36, 1);
+  g.fillRect(x - 20, y - 13, 40, 20);
+  g.fillStyle(0xe3b454, 1);
+  g.fillRect(x + 11, y - 4, 4, 4);
+
+  const offsetY = orientation === 'bottom' ? 24 : -26;
+  const tag = world.add.text(x, y + offsetY, label, {
+    fontSize: '10px',
+    fontFamily: 'Courier New',
+    fontWeight: 'bold',
+    color: '#381e0e',
+    backgroundColor: '#f2e4c3',
+    padding: { x: 5, y: 2 }
+  }).setOrigin(0.5);
+  sceneGroup.add(tag);
+}
+
+function drawAppleTree(g, x, y, hasApple) {
+  g.fillStyle(0x1f2918, 0.28);
+  g.fillEllipse(x, y + 20, 52, 20);
+  // Tronco
+  g.fillStyle(0x593a22, 1);
+  g.fillRect(x - 8, y, 16, 22);
+  // Copa otoñal suave
+  g.fillStyle(0x3b5e2b, 1);
+  g.fillCircle(x, y - 14, 28);
+  g.fillStyle(0x527d3b, 1);
+  g.fillCircle(x - 9, y - 18, 18);
+  g.fillCircle(x + 10, y - 16, 17);
+  g.fillStyle(0x6c9c4e, 1);
+  g.fillCircle(x, y - 24, 14);
+
+  if (hasApple) {
+    // Manzanas rojas pixeladas colgando
+    g.fillStyle(0xc93838, 1);
+    g.fillRect(x - 14, y - 16, 7, 7);
+    g.fillRect(x + 7, y - 20, 7, 7);
+    g.fillRect(x - 2, y - 8, 7, 7);
+    g.fillStyle(0x88b84b, 1);
+    g.fillRect(x - 12, y - 18, 3, 2);
+    g.fillRect(x + 9, y - 22, 3, 2);
+  }
+}
+
+function drawPumpkinPatch(g, x, y, harvested) {
+  g.fillStyle(0x593a22, 1);
+  g.fillRect(x - 32, y - 24, 64, 48);
+  g.fillStyle(0x422916, 1);
+  g.fillRect(x - 27, y - 19, 54, 38);
+
+  // Hojas de calabaza
+  g.fillStyle(0x487032, 1);
+  g.fillRect(x - 18, y - 10, 36, 20);
+
+  if (!harvested) {
+    // Calabaza madura naranja pixel art
+    g.fillStyle(0xd96b27, 1);
+    g.fillRect(x - 12, y - 12, 24, 20);
+    g.fillStyle(0xf08535, 1);
+    g.fillRect(x - 6, y - 12, 12, 20);
+    g.fillStyle(0x4e7a33, 1);
+    g.fillRect(x - 3, y - 17, 6, 5);
+  }
+}
+
+function drawLanternPost(g, x, y, lit) {
+  g.fillStyle(0x3a2618, 1);
+  g.fillRect(x - 4, y - 26, 8, 44);
+  g.fillStyle(lit ? 0xffd65c : 0x7a7267, 1);
+  g.fillRect(x - 8, y - 38, 16, 14);
+  if (lit) {
+    g.fillStyle(0xffe98a, 0.32);
+    g.fillCircle(x, y - 31, 38);
+  }
+}
+
+function drawEmptyCrate(g, x, y) {
+  g.fillStyle(0x7a5130, 1);
+  g.fillRect(x - 16, y - 12, 32, 24);
+  g.fillStyle(0xa67449, 1);
+  g.fillRect(x - 13, y - 9, 26, 18);
+  g.fillStyle(0x52341c, 1);
+  g.fillRect(x - 13, y - 2, 26, 3);
+}
+
+function drawPillar(g, x, y) {
+  g.fillStyle(0x241d18, 0.25);
+  g.fillEllipse(x + 2, y + 14, 30, 12);
+  g.fillStyle(0xb5aba0, 1);
+  g.fillRect(x - 12, y - 44, 24, 56);
+  g.fillStyle(0xede8e1, 1);
+  g.fillRect(x - 9, y - 44, 16, 56);
+  g.fillStyle(0x948a80, 1);
+  g.fillRect(x - 15, y - 48, 30, 7);
+  g.fillRect(x - 15, y + 8, 30, 7);
+}
+
+function drawDecorItem(g, item) {
+  if (item.type === 'rug') {
+    g.fillStyle(0x8a583c, 1);
+    g.fillRect(item.x - 46, item.y - 30, 92, 60);
+    g.fillStyle(0xc78f65, 1);
+    g.fillRect(item.x - 40, item.y - 24, 80, 48);
+  } else if (item.type === 'plant') {
+    g.fillStyle(0x995836, 1);
+    g.fillRect(item.x - 9, item.y - 2, 18, 12);
+    g.fillStyle(0x466e3b, 1);
+    g.fillRect(item.x - 11, item.y - 14, 22, 13);
+  } else if (item.type === 'lamp') {
+    g.fillStyle(0x4d3627, 1);
+    g.fillRect(item.x - 2, item.y - 14, 4, 24);
+    g.fillStyle(0xe8bd58, 1);
+    g.fillRect(item.x - 7, item.y - 24, 14, 11);
+  } else if (item.type === 'bench') {
+    g.fillStyle(0x5c381e, 1);
+    g.fillRect(item.x - 28, item.y - 9, 56, 18);
+    g.fillStyle(0x8f5b34, 1);
+    g.fillRect(item.x - 26, item.y - 11, 52, 14);
+  } else if (item.type === 'scarecrow') {
+    // Recompensa exclusiva: Espantapájaros otoñal
+    g.fillStyle(0x5c381e, 1);
+    g.fillRect(item.x - 2, item.y - 24, 4, 34);
+    g.fillRect(item.x - 14, item.y - 14, 28, 4);
+    g.fillStyle(0x4f6e8c, 1);
+    g.fillRect(item.x - 8, item.y - 16, 16, 14);
+    g.fillStyle(0xd9732b, 1);
+    g.fillRect(item.x - 6, item.y - 26, 12, 10);
+    g.fillStyle(0xd9b266, 1);
+    g.fillRect(item.x - 10, item.y - 28, 20, 3);
+  } else if (item.type === 'harvestlamp') {
+    // Recompensa exclusiva: Farol de la cosecha
+    g.fillStyle(0x4a2e1b, 1);
+    g.fillRect(item.x - 3, item.y - 18, 6, 28);
+    g.fillStyle(0xc93838, 1);
+    g.fillRect(item.x - 9, item.y - 30, 18, 14);
+    g.fillStyle(0xffd65c, 1);
+    g.fillRect(item.x - 5, item.y - 26, 10, 6);
+    g.fillStyle(0xffcf54, 0.3);
+    g.fillCircle(item.x, item.y - 23, 28);
+  }
+}
+
+/* --- LÓGICA DE LAS 4 FASES DE LA MISIÓN --- */
+
+function talkToMayor() {
+  const allDecorDone = festival.decor.pumpkins && festival.decor.garlands && festival.decor.pie && festival.decor.lights;
+
+  if (festival.rewarded) {
+    showDialog('Alcalde Tomás', '«¡Bienvenidos al Festival de la Cosecha! Este año tenemos mucho que celebrar. Y quiero agradecer especialmente a nuestro nuevo amigo, que ha hecho posible esta celebración.»');
+    return;
+  }
+
+  if (!festival.accepted) {
+    festival.accepted = true;
+    updateQuestHUD();
+    showDialog('Alcalde Tomás', '«¡Ah, justo a quien necesitaba encontrar! El Festival de la Cosecha comienza muy pronto y tenemos un pequeño problema... Nos faltan 5 manzanas para los postres, 3 calabazas para decorar la plaza y todavía no tenemos listo el pastel de frutas. ¿Crees que podrías ayudarnos? ¡Este festival significa mucho para todos nosotros!»');
+    setMessage('Nueva misión: El festival de la cosecha. Ve al Huerto de Valleclaro (Fase 1).');
+    return;
+  }
+
+  if (allDecorDone) {
+    festival.rewarded = true;
+    money += 500;
+    document.getElementById('dec-scarecrow').style.display = 'inline-block';
+    document.getElementById('dec-harvestlamp').style.display = 'inline-block';
+    updateHUD();
+    updateQuestHUD();
+    showDialog('Alcalde Tomás', '«¡Increíble! ¡Mira cómo ha quedado la plaza! No habría sido posible sin tu ayuda. ¡El festival está listo!»');
+    setTimeout(() => {
+      closeDialog();
+      document.getElementById('rewardModal').style.display = 'block';
+    }, 1800);
+    return;
+  }
+
+  if (festival.pieBaked) {
+    showDialog('Alcalde Tomás', '«¡Ya tienes el pastel de frutas y las calabazas! Ahora acércate a los 4 puntos marcados en la plaza (puestos, faroles, mesa principal e interruptor de luces) y pulsa ALT para decorarla.»');
+    return;
+  }
+
+  showDialog('Alcalde Tomás', `«Seguimos con los preparativos: llevas ${festival.applesCollected}/5 manzanas, ${festival.pumpkinsCollected}/3 calabazas y ${festival.pieBaked ? 1 : 0}/1 pastel de frutas. ¡Contamos contigo!»`);
+}
+
+function collectAppleFromTree(tree) {
+  if (!tree.hasApple) {
+    setMessage('Este manzano ya no tiene manzanas disponibles.');
+    return;
+  }
+  tree.hasApple = false;
+  apples++;
+  festival.applesCollected = Math.min(5, festival.applesCollected + 1);
+  updateHUD();
+  updateQuestHUD();
+  renderScene('huerto');
+
+  if (festival.applesCollected === 5 && !festival.squirrelShown) {
+    festival.squirrelShown = true;
+    spawnSquirrelEvent(tree.x, tree.y);
+    showDialog('Evento en el Huerto 🐿️', 'Al recoger la quinta manzana, una ardilla salta alegremente entre los árboles.\n\n«¡Vaya! Has conseguido suficientes manzanas. ¡La panadera estará encantada!»');
+    setMessage('¡Fase 1 completada! Ahora ve a la Granja de Don Mateo por 3 calabazas.');
+  } else {
+    setMessage(`Recogiste una manzana del árbol (${festival.applesCollected}/5).`);
+  }
+}
+
+function spawnSquirrelEvent(sx, sy) {
+  const sq = world.add.container(sx, sy - 20).setDepth(30);
+  const sg = world.add.graphics();
+  sg.fillStyle(0xb55d2b, 1);
+  sg.fillRect(-6, -4, 12, 8);
+  sg.fillRect(4, -10, 6, 8); // Cola esponjosa
+  sg.fillRect(-9, -7, 6, 6); // Cabeza
+  sq.add(sg);
+
+  world.tweens.add({
+    targets: sq,
+    x: sx + 140,
+    y: sy - 55,
+    duration: 500,
+    yoyo: true,
+    repeat: 2,
+    ease: 'Sine.easeInOut',
+    onComplete: () => sq.destroy()
+  });
+}
+
+function talkToGardener() {
+  if (!festival.gardenerTalked) {
+    festival.gardenerTalked = true;
+    showDialog('Luna (Jardinera)', '«¡Qué suerte que hayas venido! Estas calabazas están listas para la celebración. Llévate tres, serán perfectas para decorar la plaza».');
+    setMessage('Hablaste con la jardinera. Ahora recoge las 3 calabazas maduras (ALT o G).');
+  } else {
+    showDialog('Luna (Jardinera)', `«Llevas ${festival.pumpkinsCollected}/3 calabazas recogidas. Cuando tengas las tres, ve a la Panadería de Valleclaro para preparar el pastel de frutas».`);
+  }
+}
+
+function collectPumpkinPatch(patch) {
+  if (!festival.gardenerTalked) {
+    talkToGardener();
+    return;
+  }
+  if (patch.harvested) {
+    setMessage('Ya recogiste la calabaza de esta parcela.');
+    return;
+  }
+  patch.harvested = true;
+  pumpkins++;
+  festival.pumpkinsCollected = Math.min(3, festival.pumpkinsCollected + 1);
+  updateHUD();
+  updateQuestHUD();
+  renderScene('granja');
+
+  if (festival.pumpkinsCollected === 3) {
+    setMessage('¡Conseguiste las 3 calabazas! Ve a la Panadería de Valleclaro (Fase 3).');
+  } else {
+    setMessage(`Recogiste una calabaza madura (${festival.pumpkinsCollected}/3).`);
+  }
+}
+
+function talkToBaker() {
+  festival.bakerTalked = true;
+  if (festival.pieBaked) {
+    showDialog('Marta (Panadera)', '«¡Tu pastel de frutas quedó dorado y delicioso! Llévalo a la mesa principal de la plaza central.»');
+    return;
+  }
+  showDialog('Marta (Panadera)', '«¡Perfecto! Con estas manzanas podremos preparar nuestro famoso pastel de otoño. ¡Es la receta favorita de todo el pueblo!»');
+  setTimeout(() => {
+    closeDialog();
+    openBakeryModal();
+  }, 1500);
+}
+
+function openBakeryModal() {
+  document.getElementById('ing-apples').textContent = `${apples} / 3`;
+  const canBake = apples >= 3 && !festival.pieBaked;
+  const confirmBtn = document.getElementById('bakeConfirmBtn');
+  confirmBtn.disabled = !canBake;
+  confirmBtn.style.opacity = canBake ? '1' : '0.5';
+  document.getElementById('bakeProgressWrap').style.display = 'none';
+  document.getElementById('bakeCollectBtn').style.display = 'none';
+  document.getElementById('bakeryModal').style.display = 'block';
+}
+
+function closeBakeryModal() {
+  document.getElementById('bakeryModal').style.display = 'none';
+}
+
+function startBakingPie() {
+  if (apples < 3 || festival.pieBaked) return;
+  apples -= 3;
+  updateHUD();
+  document.getElementById('ing-apples').textContent = `${apples} / 3`;
+  document.getElementById('bakeConfirmBtn').style.display = 'none';
+  document.getElementById('bakeProgressWrap').style.display = 'block';
+
+  let pct = 0;
+  const interval = setInterval(() => {
+    pct += 10;
+    document.getElementById('bakeFill').style.width = pct + '%';
+    if (pct >= 100) {
+      clearInterval(interval);
+      document.getElementById('bakeStatusText').textContent = '✨ ¡Pastel de frutas listo!';
+      document.getElementById('bakeCollectBtn').style.display = 'inline-block';
+    }
+  }, 180);
+}
+
+function collectBakedPie() {
+  hasFruitPie = true;
+  festival.pieBaked = true;
+  updateHUD();
+  updateQuestHUD();
+  closeBakeryModal();
+  setMessage('¡Recogiste el Pastel de frutas! Regresa a la Plaza Central para decorarla (Fase 4).');
+}
+
+function decoratePlazaPoint(taskKey, labelMsg) {
+  if (!festival.accepted) {
+    setMessage('Habla primero con el Alcalde Tomás antes de decorar la plaza.');
+    return;
+  }
+  if (taskKey === 'pumpkins' && pumpkins < 3 && !festival.decor.pumpkins) {
+    setMessage('Necesitas tener las 3 calabazas de la Granja de Don Mateo para colocarlas aquí.');
+    return;
+  }
+  if (taskKey === 'pie' && !hasFruitPie && !festival.decor.pie) {
+    setMessage('Necesitas preparar el Pastel de frutas en la Panadería antes de ponerlo en la mesa.');
+    return;
+  }
+  if (festival.decor[taskKey]) {
+    setMessage('Este elemento decorativo ya está colocado en la plaza.');
+    return;
+  }
+
+  if (taskKey === 'pumpkins') pumpkins -= 3;
+  if (taskKey === 'pie') hasFruitPie = false;
+
+  festival.decor[taskKey] = true;
+  updateHUD();
+  updateQuestHUD();
+  renderScene('plaza');
+  setMessage(labelMsg);
+
+  const allDone = festival.decor.pumpkins && festival.decor.garlands && festival.decor.pie && festival.decor.lights;
+  if (allDone) {
+    setMessage('¡Decoraste toda la plaza! Habla con el Alcalde Tomás para finalizar la misión.');
+  }
+}
+
+function startFestivalFinale() {
+  document.getElementById('rewardModal').style.display = 'none';
+  festivalActive = true;
+  document.getElementById('timeLabel').textContent = '🌅 Atardecer Festivo';
+  renderScene('plaza');
+  playFestivalMelody();
+
+  const banner = document.getElementById('festivalBanner');
+  banner.style.display = 'block';
+  setTimeout(() => {
+    banner.style.display = 'none';
+  }, 4500);
+
+  showDialog('Alcalde Tomás (Ceremonia)', '«¡Bienvenidos al Festival de la Cosecha! Este año tenemos mucho que celebrar. Y quiero agradecer especialmente a nuestro nuevo amigo, que ha hecho posible esta celebración.»');
+  setMessage('¡FELIZ FESTIVAL! Valleclaro celebra gracias a ti. Habla con los habitantes en la plaza.');
+}
+
+function playFestivalMelody() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.08, ctx.currentTime + i * 0.22);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.22 + 0.2);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.22);
+      osc.stop(ctx.currentTime + i * 0.22 + 0.21);
+    });
+  } catch (e) {}
+}
+
+function resetFestivalQuest() {
+  apples = 0;
+  pumpkins = 0;
+  hasFruitPie = false;
+  festivalActive = false;
+  festival.accepted = false;
+  festival.applesCollected = 0;
+  festival.squirrelShown = false;
+  festival.gardenerTalked = false;
+  festival.pumpkinsCollected = 0;
+  festival.bakerTalked = false;
+  festival.pieBaked = false;
+  festival.decor = { pumpkins: false, garlands: false, pie: false, lights: false };
+  festival.rewarded = false;
+
+  appleTrees.forEach(t => t.hasApple = true);
+  pumpkinPatches.forEach(p => p.harvested = false);
+
+  document.getElementById('timeLabel').textContent = '☀️ Tarde';
+  document.getElementById('bakeConfirmBtn').style.display = 'inline-block';
+  updateHUD();
+  updateQuestHUD();
+  renderScene(sceneName);
+  setMessage('Demostración reiniciada. Habla con el Alcalde Tomás en la Plaza Central.');
+}
+
+/* --- RENDERIZADO DE LAS ESCENAS --- */
+
+function renderScene(target) {
+  sceneName = target;
+  sceneGroup.clear(true, true);
+  objects = [];
+
+  const g = world.add.graphics();
+  sceneGroup.add(g);
+
+  document.getElementById('decorBar').style.display = target === 'comun' ? 'block' : 'none';
+
+  if (target === 'plaza') {
+    // PLAZA CENTRAL DE VALLECLARO (Inicio y Fase 4 + Escena Final)
+    world.cameras.main.setBackgroundColor(festivalActive ? '#3d2836' : '#4a6938');
+    drawCheckeredTile(g, 0, 0, 960, 600, festivalActive ? 0x4b5e39 : 0x5c8045, festivalActive ? 0x425232 : 0x53753e, 32);
+
+    // Adoquinado central de la plaza
+    drawCheckeredTile(g, 210, 140, 540, 340, 0xc9b89b, 0xb5a284, 32);
+    g.lineStyle(4, 0x7d6b52, 1);
+    g.strokeRect(210, 140, 540, 340);
+
+    // Faroles de la plaza
+    drawLanternPost(g, 250, 175, festival.decor.lights || festivalActive);
+    drawLanternPost(g, 710, 175, festival.decor.lights || festivalActive);
+    drawLanternPost(g, 250, 445, festival.decor.lights || festivalActive);
+    drawLanternPost(g, 710, 445, festival.decor.lights || festivalActive);
+
+    // Guirnaldas entre faroles (Tarea 4.2)
+    if (festival.decor.garlands || festivalActive) {
+      g.lineStyle(4, 0x3b6e32, 1);
+      g.lineBetween(250, 145, 710, 145);
+      for (let gx = 280; gx <= 680; gx += 40) {
+        g.fillStyle(gx % 80 === 0 ? 0xd9483b : 0xf2b838, 1);
+        g.fillTriangle(gx - 8, 146, gx + 8, 146, gx, 160);
+      }
+    }
+
+    // Puestos decorativos y cajas vacías
+    drawEmptyCrate(g, 285, 250);
+    drawEmptyCrate(g, 675, 250);
+    if (festival.decor.pumpkins || festivalActive) {
+      // Calabazas colocadas en los puestos
+      g.fillStyle(0xd96b27, 1);
+      g.fillRect(277, 236, 16, 13);
+      g.fillRect(667, 236, 16, 13);
+      g.fillRect(472, 210, 16, 13);
+    }
+
+    // Mesa principal del festival
+    g.fillStyle(0x5c361c, 1);
+    g.fillRect(410, 290, 140, 56);
+    g.fillStyle(0xf5eedc, 1); // Mantel festivo
+    g.fillRect(415, 294, 130, 46);
+    if (festival.decor.pie || festivalActive) {
+      // Pastel de frutas en la mesa principal
+      g.fillStyle(0xd99b4e, 1);
+      g.fillCircle(480, 316, 14);
+      g.fillStyle(0xc93838, 1);
+      g.fillCircle(476, 313, 4);
+      g.fillCircle(484, 314, 4);
+      g.fillStyle(0x49659e, 1);
+      g.fillCircle(480, 320, 4);
+    }
+
+    // Marcadores interactivos de Fase 4 (cuando ya se tiene el pastel o calabazas)
+    const drawSpot = (sx, sy, done, text) => {
+      if (done || festivalActive) return;
+      g.lineStyle(2, 0xd9483b, 0.9);
+      g.strokeRect(sx - 18, sy - 18, 36, 36);
+      const t = world.add.text(sx, sy - 26, text, {
+        fontSize: '9px', fontFamily: 'Courier New', fontWeight: 'bold',
+        color: '#fff', backgroundColor: '#8c3427cc', padding: { x: 4, y: 1 }
+      }).setOrigin(0.5);
+      sceneGroup.add(t);
+    };
+    drawSpot(285, 250, festival.decor.pumpkins, '🎃 Puesto');
+    drawSpot(480, 165, festival.decor.garlands, '🎏 Guirnaldas');
+    drawSpot(480, 316, festival.decor.pie, '🥧 Mesa Pastel');
+    drawSpot(710, 195, festival.decor.lights, '💡 Luces');
+
+    // Alcalde Tomás
+    drawNPC(g, 'tomas', 480, 245, !festival.rewarded);
+
+    // En la escena final del festival, todos los habitantes se reúnen en la plaza
+    if (festivalActive) {
+      drawNPC(g, 'marta', 370, 315, false);
+      drawNPC(g, 'pedro', 590, 315, false);
+      drawNPC(g, 'luna',  385, 390, false);
+      drawNPC(g, 'elena', 575, 390, false);
+      drawNPC(g, 'rosa',  480, 405, false);
+    }
+
+    // Salidas a las otras ubicaciones de la misión
+    drawDoor(g, 130, 310, '🍎 A Huerto', 'top');
+    drawDoor(g, 830, 310, '🎃 A Granja Mateo', 'top');
+    drawDoor(g, 480, 96,  '🥧 A Panadería', 'top');
+    drawDoor(g, 480, 520, '🏠 A Casa', 'bottom');
+
+    objects.push(
+      { x: 480, y: 245, r: 44, action: () => talkToMayor() },
+      { x: 285, y: 250, r: 38, action: () => decoratePlazaPoint('pumpkins', '¡Colocaste las 3 calabazas en los puestos decorativos! (1/4)') },
+      { x: 480, y: 165, r: 42, action: () => decoratePlazaPoint('garlands', '¡Colgaste las guirnaldas festivas entre los faroles! (2/4)') },
+      { x: 480, y: 316, r: 42, action: () => decoratePlazaPoint('pie', '¡Colocaste el pastel de frutas en la mesa principal! (3/4)') },
+      { x: 710, y: 195, r: 42, action: () => decoratePlazaPoint('lights', '¡Encendiste las luces de toda la plaza! (4/4)') },
+      { x: 150, y: 310, r: 42, action: () => goToScene('huerto', 790, 310) },
+      { x: 810, y: 310, r: 42, action: () => goToScene('granja', 170, 310) },
+      { x: 480, y: 115, r: 42, action: () => goToScene('panaderia', 480, 455) },
+      { x: 480, y: 495, r: 42, action: () => goToScene('sala', 480, 150) }
+    );
+
+    if (festivalActive) {
+      objects.push(
+        { x: 370, y: 315, r: 36, action: () => showDialog('Marta (Panadera)', '«¡Todo el pueblo está elogiando nuestro pastel de frutas! ¡Feliz festival!»') },
+        { x: 590, y: 315, r: 36, action: () => showDialog('Pedro (Agricultor)', '«¡Las cosechas de este otoño son las mejores en años! ¡Salud por Valleclaro!»') },
+        { x: 385, y: 390, r: 36, action: () => showDialog('Luna (Jardinera)', '«¡Qué bien lucen esas calabazas alrededor de la plaza iluminada!»') },
+        { x: 575, y: 390, r: 36, action: () => showDialog('Elena (Vecina)', '«¡La música y las guirnaldas hacen que la plaza se vea mágica!»') },
+        { x: 480, y: 405, r: 36, action: () => showDialog('Rosa (Voluntaria)', '«¡Gracias por hacer posible el Festival de la Cosecha!»') }
+      );
+    }
+
+  } else if (target === 'huerto') {
+    // FASE 1: HUERTO DE VALLECLARO (5 manzanos)
+    world.cameras.main.setBackgroundColor('#4a6938');
+    drawCheckeredTile(g, 0, 0, 960, 600, 0x5c8045, 0x53753e, 32);
+
+    appleTrees.forEach(tree => {
+      drawAppleTree(g, tree.x, tree.y, tree.hasApple);
+      objects.push({
+        x: tree.x,
+        y: tree.y,
+        r: 48,
+        action: () => collectAppleFromTree(tree)
+      });
+    });
+
+    drawNPC(g, 'pedro', 760, 210, false);
+    drawDoor(g, 835, 310, '🏛️ A Plaza Central', 'top');
+
+    objects.push(
+      { x: 760, y: 210, r: 42, action: () => showDialog('Pedro (Agricultor)', `«Acércate a cada manzano del Huerto de Valleclaro y pulsa ALT para recoger las 5 manzanas. Llevas ${festival.applesCollected}/5.»`) },
+      { x: 810, y: 310, r: 42, action: () => goToScene('plaza', 175, 310) }
+    );
+
+  } else if (target === 'granja') {
+    // FASE 2: GRANJA DE DON MATEO (Jardinera + 3 calabazas maduras)
+    world.cameras.main.setBackgroundColor('#526938');
+    drawCheckeredTile(g, 0, 0, 960, 600, 0x678246, 0x5c753e, 32);
+
+    // Cercado rústico de la granja
+    g.lineStyle(5, 0x6e4728, 1);
+    g.strokeRect(260, 220, 440, 170);
+
+    pumpkinPatches.forEach(patch => {
+      drawPumpkinPatch(g, patch.x, patch.y, patch.harvested);
+      objects.push({
+        x: patch.x,
+        y: patch.y,
+        r: 46,
+        action: () => collectPumpkinPatch(patch)
+      });
+    });
+
+    drawNPC(g, 'luna', 480, 185, !festival.gardenerTalked);
+    drawDoor(g, 130, 310, '🏛️ A Plaza Central', 'top');
+
+    objects.push(
+      { x: 480, y: 185, r: 44, action: () => talkToGardener() },
+      { x: 155, y: 310, r: 42, action: () => goToScene('plaza', 785, 310) }
+    );
+
+  } else if (target === 'panaderia') {
+    // FASE 3: PANADERÍA DE VALLECLARO
+    world.cameras.main.setBackgroundColor('#1a1417');
+    drawWoodPlanks(g, 150, 90, 660, 420);
+    drawWalls(g, 150, 90, 660, 420);
+
+    // Horno de ladrillo y mostrador
+    g.fillStyle(0x8c4332, 1);
+    g.fillRect(390, 118, 180, 48);
+    g.fillStyle(0x261a16, 1);
+    g.fillRect(455, 134, 50, 28);
+    g.fillStyle(0xf29f38, 1); // Fuego del horno
+    g.fillRect(465, 144, 30, 14);
+
+    drawNPC(g, 'marta', 480, 225, !festival.pieBaked);
+    drawDoor(g, 480, 494, '🏛️ Salir a Plaza', 'bottom');
+
+    objects.push(
+      { x: 480, y: 225, r: 46, action: () => talkToBaker() },
+      { x: 480, y: 475, r: 42, action: () => goToScene('plaza', 480, 145) }
+    );
+
+  } else if (target === 'sala') {
+    // CASA DEL JUGADOR
+    world.cameras.main.setBackgroundColor('#1a1417');
+    drawWoodPlanks(g, 150, 90, 660, 420);
+    drawWalls(g, 150, 90, 660, 420);
+
+    drawDoor(g, 480, 106, '🏛️ Salir a Plaza', 'top');
+    drawDoor(g, 792, 300, '🏛️ A Sala Común', 'top');
+
+    objects.push(
+      { x: 480, y: 125, r: 42, action: () => goToScene('plaza', 480, 470) },
+      { x: 775, y: 300, r: 42, action: () => goToScene('comun', 480, 445) }
+    );
+
+  } else if (target === 'comun') {
+    // SALA COMÚN DECORABLE (donde se pueden usar las recompensas exclusivas)
+    world.cameras.main.setBackgroundColor('#4a6938');
+    drawCheckeredTile(g, 0, 0, 960, 600, 0x5c8045, 0x53753e, 32);
+
+    g.fillStyle(0xfaf8f5, 1);
+    g.fillRect(170, 126, 616, 368);
+    g.lineStyle(5, 0x9cd3e8, 0.75);
+    g.strokeRect(170, 126, 616, 368);
+
+    commonDecorations.forEach(item => drawDecorItem(g, item));
+
+    drawPillar(g, 185, 145);
+    drawPillar(g, 771, 145);
+    drawPillar(g, 185, 472);
+    drawPillar(g, 771, 472);
+
+    drawNPC(g, 'rosa', 580, 240, false);
+    drawDoor(g, 480, 492, '🏛️ A Plaza Central', 'bottom');
+
+    objects.push(
+      { x: 480, y: 472, r: 42, action: () => goToScene('plaza', 480, 470) },
+      { x: 580, y: 240, r: 42, action: () => showDialog('Rosa (Voluntaria)', '«¡Aquí puedes colocar tus objetos decorativos exclusivos cuando completes el Festival de la Cosecha!»') }
+    );
+  }
+
+  showBanner(SCENE_LABELS[target]);
+}
+
+function goToScene(newScene, px, py) {
+  if (isTransitioning) return;
+  isTransitioning = true;
+
+  world.tweens.add({
+    targets: transitionOverlay,
+    alpha: 1,
+    duration: 300,
+    onComplete: () => {
+      player.setPosition(px, py);
+      player.visual.setPosition(px, py);
+      renderScene(newScene);
+      drawFarmer();
+
+      world.time.delayedCall(120, () => {
+        world.tweens.add({
+          targets: transitionOverlay,
+          alpha: 0,
+          duration: 300,
+          onComplete: () => {
+            isTransitioning = false;
+          }
+        });
+      });
+    }
+  });
+}
+
+function nextScene() {
+  const idx = SCENE_ORDER.indexOf(sceneName);
+  const next = SCENE_ORDER[(idx + 1) % SCENE_ORDER.length];
+  const spawns = {
+    plaza: [480, 420],
+    huerto: [480, 300],
+    granja: [480, 420],
+    panaderia: [480, 420],
+    sala: [480, 350],
+    comun: [480, 410]
+  };
+  const [sx, sy] = spawns[next];
+  goToScene(next, sx, sy);
+}
+
+function handleInteract() {
+  if (actionCooldown > 0 || isTransitioning) return;
+  actionCooldown = 18;
+
+  const near = objects.find(o => Math.hypot(o.x - player.x, o.y - player.y) < o.r + 18);
+  if (near && near.action) {
+    near.action();
+  } else {
+    setMessage('Acércate a un personaje, árbol, calabaza o punto de decoración y pulsa ALT.');
+  }
+}
+
+function update() {
+  if (!player || !keys || isTransitioning) return;
+  if (actionCooldown > 0) actionCooldown--;
+
+  let vx = 0, vy = 0;
+  const speed = keys.run.isDown ? 220 : 150;
+
+  if (keys.left.isDown) { vx -= 1; facing = 'left'; }
+  if (keys.right.isDown) { vx += 1; facing = 'right'; }
+  if (keys.up.isDown) { vy -= 1; facing = 'up'; }
+  if (keys.down.isDown) { vy += 1; facing = 'down'; }
+
+  if (vx !== 0 || vy !== 0) {
+    const len = Math.hypot(vx, vy);
+    player.setVelocity((vx / len) * speed, (vy / len) * speed);
+    walkCycle += keys.run.isDown ? 0.25 : 0.16;
+  } else {
+    player.setVelocity(0, 0);
+    walkCycle = 0;
+  }
+
+  if (Phaser.Input.Keyboard.JustDown(keys.interact) || Phaser.Input.Keyboard.JustDown(keys.action)) {
+    handleInteract();
+  }
+
+  player.visual.x = Math.round(player.x);
+  player.visual.y = Math.round(player.y);
+  drawFarmer();
+}
+
+function updateQuestHUD() {
+  const decorCount = Object.values(festival.decor).filter(Boolean).length;
+  const pieCount = festival.pieBaked ? 1 : 0;
+  const total = festival.applesCollected + festival.pumpkinsCollected + pieCount + decorCount;
+
+  document.getElementById('questTotal').textContent = `${total}/13`;
+  document.getElementById('questBar').style.width = `${Math.round((total / 13) * 100)}%`;
+
+  document.getElementById('q1Count').textContent = `${festival.applesCollected}/5`;
+  document.getElementById('q2Count').textContent = `${festival.pumpkinsCollected}/3`;
+  document.getElementById('q3Count').textContent = `${pieCount}/1`;
+  document.getElementById('q4Count').textContent = `${decorCount}/4`;
+
+  document.getElementById('q1').className = 'quest-item' + (festival.applesCollected >= 5 ? ' done' : ' current');
+  document.getElementById('q2').className = 'quest-item' + (festival.pumpkinsCollected >= 3 ? ' done' : (festival.applesCollected >= 5 ? ' current' : ''));
+  document.getElementById('q3').className = 'quest-item' + (festival.pieBaked ? ' done' : (festival.pumpkinsCollected >= 3 ? ' current' : ''));
+  document.getElementById('q4').className = 'quest-item' + (decorCount >= 4 ? ' done' : (festival.pieBaked ? ' current' : ''));
+
+  const badge = document.getElementById('questBadge');
+  if (festival.rewarded) {
+    badge.textContent = 'COMPLETADA';
+    badge.style.background = '#9c2e19';
+  } else {
+    badge.textContent = 'ACTIVA';
+    badge.style.background = '#4e7a3c';
+  }
+}
+
+function selectDecor(type) {
+  selectedDecor = type;
+  ['rug', 'plant', 'lamp', 'bench', 'scarecrow', 'harvestlamp'].forEach(t => {
+    const el = document.getElementById('dec-' + t);
+    if (el) el.classList.toggle('active-opt', t === type);
+  });
+}
+
+function clearDecor() {
+  commonDecorations = [];
+  if (sceneName === 'comun') renderScene('comun');
+}
+
+function showBanner(text) {
+  const b = document.getElementById('location-banner');
+  b.textContent = text;
+  b.classList.add('show');
+  setTimeout(() => b.classList.remove('show'), 2200);
+}
+
+function updateHUD() {
+  document.getElementById('energia').style.width = energy + '%';
+  document.getElementById('money').textContent = `🪙 ${money}g • Otoño Día 14`;
+  document.getElementById('inventory').textContent = `🍎 ${apples} | 🎃 ${pumpkins} | 🥧 Pastel: ${hasFruitPie ? 'Sí' : 'No'}`;
+}
+
+function showDialog(title, text) {
+  document.getElementById('dialogTitle').textContent = title;
+  document.getElementById('dialogText').textContent = text;
+  document.getElementById('dialog').style.display = 'block';
+}
+
+function closeDialog() {
+  document.getElementById('dialog').style.display = 'none';
+}
+
+function setMessage(msg) {
+  document.getElementById('message').textContent = msg;
+}
+</script>
+</body>
+</html>

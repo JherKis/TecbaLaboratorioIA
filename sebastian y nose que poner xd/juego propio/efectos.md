@@ -1,0 +1,4 @@
+captura valiosa.- puede darte un punto extra por pieza capturada con un 30% de probabilidades
+embestida o rompescudos.-es un habilidad activa que hace que pueda embestir hacia delante, sino si hay piezas no podra usarlo por dos turnos, si hay piezas con escudo rompe el escudo y elimina la pieza si hay manos de 2 escudos,  si tiene mas solo le rompera dos escudos y podra no podra usar escudo escudo el rival
+armada lenta: el general no podra salir por dos turnos
+posicion defensiva: podra usar un rayo que puede electrocutar una pieza , la pieza no podra moverse ni atacar pero si una pieza aliada lo mata el tendra este efecto por un turno, solo dura un turno

@@ -1,0 +1,1671 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ajedrez Táctico 4x8 — Generales Peonizh, Horllo y Mortefos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-page: #f4f4f6;
+      --bg-card: #ffffff;
+      --bg-subtle: #f9fafb;
+      --border-main: #e5e7eb;
+      --text-main: #111827;
+      --text-muted: #6b7280;
+      --sq-light: #f0d9b5;
+      --sq-dark: #b58863;
+      --accent: #d97706;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-page: #0f1115;
+        --bg-card: #181b21;
+        --bg-subtle: #20242c;
+        --border-main: #2c313c;
+        --text-main: #f3f4f6;
+        --text-muted: #9ca3af;
+        --sq-light: #d7c3a3;
+        --sq-dark: #8c6239;
+        --accent: #f59e0b;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      margin: 0;
+      min-height: 100vh;
+    }
+
+    .app-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-main);
+    }
+
+    .app-subtle {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-main);
+    }
+
+    .app-muted {
+      color: var(--text-muted);
+    }
+
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(8, minmax(0, 1fr));
+      width: 100%;
+      max-width: 340px;
+      aspect-ratio: 1 / 2;
+      border-radius: 0.85rem;
+      overflow: hidden;
+      border: 3px solid #4b3621;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.25);
+      user-select: none;
+    }
+
+    .sq-light {
+      background-color: var(--sq-light);
+    }
+
+    .sq-dark {
+      background-color: var(--sq-dark);
+    }
+
+    .square-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.1s ease, filter 0.12s ease;
+      padding: 0;
+      border: none;
+    }
+
+    .square-btn:hover {
+      filter: brightness(1.06);
+    }
+
+    .square-selected {
+      box-shadow: inset 0 0 0 4px #2563eb;
+      background-color: rgba(59, 130, 246, 0.35) !important;
+    }
+
+    .square-legal::after {
+      content: '';
+      width: 26%;
+      height: 26%;
+      border-radius: 9999px;
+      background-color: rgba(22, 163, 74, 0.82);
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.55);
+      pointer-events: none;
+    }
+
+    .square-capture {
+      box-shadow: inset 0 0 0 4px #dc2626;
+    }
+
+    .square-target-skill {
+      box-shadow: inset 0 0 0 4px #f59e0b;
+      animation: pulseTarget 1.1s infinite ease-in-out;
+    }
+
+    @keyframes pulseTarget {
+      0%, 100% { filter: brightness(1); }
+      50% { filter: brightness(1.22); }
+    }
+
+    .aura-peonizh {
+      filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.85));
+    }
+
+    .aura-horllo {
+      filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.9));
+    }
+
+    .aura-mortefos {
+      filter: drop-shadow(0 0 6px rgba(168, 85, 247, 0.9));
+    }
+
+    .shield-ring {
+      position: absolute;
+      inset: 4px;
+      border-radius: 9999px;
+      border: 2.5px solid #06b6d4;
+      box-shadow: 0 0 8px rgba(6, 182, 212, 0.7);
+      pointer-events: none;
+    }
+
+    .stun-badge {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      font-size: 10px;
+      background: #7c3aed;
+      color: #fff;
+      border-radius: 9999px;
+      padding: 0 4px;
+      font-weight: 800;
+      line-height: 1.3;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-5">
+  <!-- Modal de selección inicial de pieza especial detrás del Rey -->
+  <div id="modal-inicio" class="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+    <div class="app-card w-full max-w-md rounded-2xl p-5 shadow-2xl">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-amber-500">Preparación Táctica 4×8</span>
+        <span id="modal-turno-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-500">Blancas</span>
+      </div>
+      <h2 id="modal-titulo" class="text-lg font-extrabold mb-1">Elige tu pieza especial detrás del Rey</h2>
+      <p id="modal-subtitulo" class="text-xs app-muted mb-4">
+        Esta pieza comenzará en tu espacio de retaguardia detrás del Rey y podrá ascender a General al reunir sus requisitos.
+      </p>
+
+      <div id="modal-opciones" class="grid grid-cols-1 gap-2 mb-4"></div>
+
+      <button id="btn-confirmar-pieza-inicio" disabled class="w-full py-2.5 px-4 rounded-xl font-bold text-sm bg-amber-600 text-white disabled:opacity-40 hover:bg-amber-500 transition">
+        Confirmar pieza detrás del Rey
+      </button>
+    </div>
+  </div>
+
+  <!-- Contenedor principal -->
+  <div class="max-w-6xl mx-auto">
+    <!-- Encabezado -->
+    <header class="app-card rounded-2xl p-4 mb-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+      <div>
+        <h1 class="text-lg sm:text-xl font-extrabold tracking-tight flex items-center gap-2">
+          <span>⚔️ Ajedrez Táctico 4×8</span>
+          <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500">Generales &amp; Escudos</span>
+        </h1>
+        <p id="status-bar" class="text-xs sm:text-sm font-medium text-amber-500 mt-0.5">
+          Selecciona la pieza especial de Blancas para comenzar.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div id="turn-pill" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white">
+          Turno: Blancas
+        </div>
+        <button id="btn-cancelar-accion" class="px-3 py-1.5 rounded-xl text-xs font-semibold app-subtle hover:opacity-80 transition">
+          Cancelar acción
+        </button>
+        <button id="btn-reiniciar" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-500 transition">
+          Reiniciar
+        </button>
+      </div>
+    </header>
+
+    <!-- Layout de 3 columnas en escritorio -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Panel Izquierdo: Retaguardia, Escudos y Revivir -->
+      <div class="lg:col-span-4 space-y-3">
+        <!-- Retaguardia detrás del Rey (Negras) -->
+        <div class="app-card rounded-2xl p-3.5 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider app-muted">Retaguardia Rey Negro</span>
+            <span id="badge-req-b" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-500/15">—</span>
+          </div>
+          <div id="back-slot-b" class="app-subtle rounded-xl p-3 cursor-pointer hover:border-amber-500 transition min-h-[76px] flex items-center justify-between gap-2"></div>
+          <div id="back-actions-b" class="mt-2 flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Retaguardia detrás del Rey (Blancas) -->
+        <div class="app-card rounded-2xl p-3.5 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider app-muted">Retaguardia Rey Blanco</span>
+            <span id="badge-req-w" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500">—</span>
+          </div>
+          <div id="back-slot-w" class="app-subtle rounded-xl p-3 cursor-pointer hover:border-amber-500 transition min-h-[76px] flex items-center justify-between gap-2"></div>
+          <div id="back-actions-w" class="mt-2 flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Mecánica de Escudos (Gratis, máx. 4 turnos seguidos) -->
+        <div class="app-card rounded-2xl p-3.5 shadow-sm">
+          <div class="flex items-center justify-between mb-1.5">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider">🛡️ Escudo Táctico (Gratis)</h3>
+            <span id="shield-streak-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-500">
+              Racha: 0/4 turnos
+            </span>
+          </div>
+          <p class="text-xs app-muted mb-2.5 leading-relaxed">
+            Gratis (<strong>0 pts</strong>). Si usas escudos <strong>más de 4 turnos seguidos</strong>, se desactivan al 5.º turno. En <strong>Peonizh</strong> y <strong>Horllo</strong> dura <strong>3×</strong> (3 cargas).
+          </p>
+          <button id="btn-comprar-escudo" class="w-full py-2 px-3 rounded-xl text-xs font-bold bg-cyan-600 text-white hover:bg-cyan-500 disabled:opacity-40 transition">
+            Equipar Escudo Gratis (0 pts)
+          </button>
+        </div>
+
+        <!-- Revivir Peones (Gratis para siempre) -->
+        <div class="app-card rounded-2xl p-3.5 shadow-sm">
+          <div class="flex items-center justify-between mb-1.5">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider">♻️ Revivir Peones</h3>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500">
+              Gratis para siempre (0 pts)
+            </span>
+          </div>
+          <p class="text-xs app-muted mb-2.5">
+            Devuelve un peón caído a tu fila inicial o detrás de tu Rey sin costo alguno nunca.
+          </p>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-revivir-w" class="py-2 px-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-500 disabled:opacity-40 transition">
+              Blancas (<span id="fallen-w">0</span>)
+            </button>
+            <button id="btn-revivir-b" class="py-2 px-2.5 rounded-xl text-xs font-bold bg-emerald-700 text-white hover:bg-emerald-600 disabled:opacity-40 transition">
+              Negras (<span id="fallen-b">0</span>)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Columna Central: Tablero 4x8 -->
+      <div class="lg:col-span-4 flex flex-col items-center">
+        <div class="app-card rounded-2xl p-4 shadow-sm flex flex-col items-center w-full">
+          <div class="w-full max-w-[340px] flex justify-between text-[11px] font-bold app-muted mb-1.5 px-1">
+            <span>Fila 8 — Negras</span>
+            <span>4 × 8 Táctico</span>
+          </div>
+
+          <div id="board" class="board-grid" aria-label="Tablero de ajedrez táctico 4 por 8"></div>
+
+          <div class="w-full max-w-[340px] flex justify-between text-[11px] font-bold app-muted mt-1.5 px-1">
+            <span>Fila 1 — Blancas</span>
+            <span>Columnas A–D</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel Derecho: Habilidades de Generales y Registro -->
+      <div class="lg:col-span-4 space-y-3">
+        <!-- Panel dinámico de habilidades del General seleccionado -->
+        <div class="app-card rounded-2xl p-3.5 shadow-sm">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider mb-2">⚡ Habilidades del General</h3>
+
+          <div id="no-general-hint" class="app-subtle rounded-xl p-3 text-xs app-muted">
+            Selecciona un General en el tablero (<strong>Peonizh</strong>, <strong>Horllo</strong> o <strong>Mortefos</strong>) para activar sus habilidades especiales o convertirlo en otra pieza.
+          </div>
+
+          <!-- Panel Peonizh -->
+          <div id="panel-peonizh" class="hidden space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-extrabold text-amber-500">👑 Peonizh (General Peón)</span>
+              <span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 font-bold">Escudo 3×</span>
+            </div>
+            <p class="text-xs app-muted">
+              Dispara un láser frontal de hasta 3 casillas o lanza un explosivo en cualquier casilla. Su escudo resiste 3 golpes.
+            </p>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-skill-laser" class="py-2 px-2.5 rounded-xl text-xs font-bold bg-amber-600 text-white hover:bg-amber-500 transition">
+                ⚡ Láser (3 casillas)
+              </button>
+              <button id="btn-skill-explosive" class="py-2 px-2.5 rounded-xl text-xs font-bold bg-red-600 text-white hover:bg-red-500 transition">
+                💣 Explosivo
+              </button>
+            </div>
+          </div>
+
+          <!-- Panel Horllo -->
+          <div id="panel-horllo" class="hidden space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-extrabold text-sky-400">🐴 Horllo (General Caballo)</span>
+              <span class="text-[11px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400 font-bold">Torre + Alfil + Escudo 3×</span>
+            </div>
+            <p class="text-xs app-muted">
+              Lanza explosivos en cualquier lugar, tiene escudo 3× y <strong>Embestida / Rompescudos</strong> hacia delante (2 turnos de enfriamiento si no hay enemigos; rompe hasta 2 escudos y bloquea escudos del rival).
+            </p>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-skill-ram" class="py-2 px-2.5 rounded-xl text-xs font-bold bg-sky-600 text-white hover:bg-sky-500 transition">
+                🛡️ Embestida
+              </button>
+              <button id="btn-knight-explosive" class="py-2 px-2.5 rounded-xl text-xs font-bold bg-red-600 text-white hover:bg-red-500 transition">
+                💣 Explosivo
+              </button>
+            </div>
+          </div>
+
+          <!-- Panel Mortefos -->
+          <div id="panel-mortefos" class="hidden space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-extrabold text-purple-400">💣 Mortefos (General Alfil)</span>
+              <span class="text-[11px] px-2 py-0.5 rounded-full bg-purple-500/15 text-purple-400 font-bold">Mortero Omnidireccional</span>
+            </div>
+            <p class="text-xs app-muted">
+              Se mueve como un mortero en cualquier dirección. Tiene <strong>Armada lenta</strong> (espera 2 turnos en retaguardia antes de salir), <strong>Posición defensiva</strong> (rayo electrocutador de 1 turno), <strong>Embestida</strong> y <strong>Explosivo</strong>.
+            </p>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button id="btn-mortefos-bolt" class="py-2 px-2 rounded-xl text-[11px] font-bold bg-purple-600 text-white hover:bg-purple-500 transition">
+                ⚡ Rayo
+              </button>
+              <button id="btn-mortefos-ram" class="py-2 px-2 rounded-xl text-[11px] font-bold bg-sky-600 text-white hover:bg-sky-500 transition">
+                🛡️ Embestida
+              </button>
+              <button id="btn-mortefos-explosive" class="py-2 px-2 rounded-xl text-[11px] font-bold bg-red-600 text-white hover:bg-red-500 transition">
+                💣 Explosivo
+              </button>
+            </div>
+          </div>
+
+          <!-- Conversión de General a otra pieza -->
+          <div id="panel-convert-general" class="hidden mt-3 pt-2.5 border-t border-gray-500/20">
+            <div class="text-[11px] font-bold app-muted mb-1.5">🔄 Convertir General en otra pieza (consume turno):</div>
+            <div id="convert-buttons" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Resumen de Requisitos de Generales -->
+        <div class="app-card rounded-2xl p-3.5 shadow-sm">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider mb-2">📜 Requisitos de Ascenso a General</h3>
+          <ul class="text-xs app-muted space-y-1.5">
+            <li><strong class="text-amber-500">Peonizh (Peón):</strong> 1 Peón + 1 Alfil + 1 Caballo enviados detrás del Rey.</li>
+            <li><strong class="text-sky-400">Horllo (Caballo):</strong> 1 Torre + 1 Alfil + 1 Escudo detrás del Rey.</li>
+            <li><strong class="text-purple-400">Mortefos (Alfil):</strong> 3 Escudos en retaguardia (espera 2 turnos por <em>Armada lenta</em>).</li>
+            <li><strong>Torre / Dama:</strong> 2 Peones + 1 Caballo detrás del Rey.</li>
+          </ul>
+        </div>
+
+        <!-- Registro de Batalla -->
+        <div class="app-card rounded-2xl p-3.5 shadow-sm">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider mb-2">📋 Registro de Batalla</h3>
+          <div id="battle-log" class="app-subtle rounded-xl p-2.5 h-44 overflow-y-auto text-xs space-y-1 font-mono"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const ROWS = 8;
+      const COLS = 4;
+
+      const PIECE_NAMES = {
+        P: 'Peón',
+        N: 'Caballo',
+        B: 'Alfil',
+        R: 'Torre',
+        Q: 'Dama',
+        K: 'Rey'
+      };
+
+      const GENERAL_TITLES = {
+        P: 'Peonizh',
+        N: 'Horllo',
+        B: 'Mortefos',
+        R: 'General Torre',
+        Q: 'General Dama'
+      };
+
+      // Requisitos para cada aspirante a General detrás del Rey
+      const GENERAL_REQUIREMENTS = {
+        P: { pieces: { P: 1, B: 1, N: 1 }, shields: 0, label: '1 Peón + 1 Alfil + 1 Caballo' },
+        N: { pieces: { R: 1, B: 1 }, shields: 1, label: '1 Torre + 1 Alfil + 1 Escudo' },
+        B: { pieces: {}, shields: 3, label: '3 Escudos (Armada lenta: 2 turnos)' },
+        R: { pieces: { P: 2, N: 1 }, shields: 0, label: '2 Peones + 1 Caballo' },
+        Q: { pieces: { P: 2, N: 1 }, shields: 0, label: '2 Peones + 1 Caballo' }
+      };
+
+      // Estado principal del juego
+      let board = [];
+      let turn = 'w';
+      let selectedCell = null; // { r, c } o { backSlot: 'w' | 'b' }
+      let legalMoves = [];
+      let actionMode = null; // 'shield' | 'revive' | 'peonizh-laser' | 'peonizh-explosive' | 'mortefos-bolt'
+      let gameOver = false;
+
+      let initialPickSide = 'w';
+      let initialTempType = null;
+
+      let backKingReserve = { w: null, b: null };
+      let fallenPawns = { w: 0, b: 0 };
+
+      // Control de escudos (gratis, máximo 4 turnos seguidos; al 5.º se desactiva)
+      let consecutiveShieldTurns = { w: 0, b: 0 };
+      let usedShieldThisTurn = { w: false, b: false };
+      let shieldLockedByRam = { w: false, b: false };
+
+      // Elementos del DOM
+      const elBoard = document.getElementById('board');
+      const elStatusBar = document.getElementById('status-bar');
+      const elTurnPill = document.getElementById('turn-pill');
+      const elBattleLog = document.getElementById('battle-log');
+
+      const elModalInicio = document.getElementById('modal-inicio');
+      const elModalTurnoBadge = document.getElementById('modal-turno-badge');
+      const elModalTitulo = document.getElementById('modal-titulo');
+      const elModalOpciones = document.getElementById('modal-opciones');
+      const elBtnConfirmarPiezaInicio = document.getElementById('btn-confirmar-pieza-inicio');
+
+      const elBackSlotW = document.getElementById('back-slot-w');
+      const elBackSlotB = document.getElementById('back-slot-b');
+      const elBackActionsW = document.getElementById('back-actions-w');
+      const elBackActionsB = document.getElementById('back-actions-b');
+      const elBadgeReqW = document.getElementById('badge-req-w');
+      const elBadgeReqB = document.getElementById('badge-req-b');
+
+      const elShieldStreakBadge = document.getElementById('shield-streak-badge');
+      const elBtnComprarEscudo = document.getElementById('btn-comprar-escudo');
+      const elBtnRevivirW = document.getElementById('btn-revivir-w');
+      const elBtnRevivirB = document.getElementById('btn-revivir-b');
+      const elFallenW = document.getElementById('fallen-w');
+      const elFallenB = document.getElementById('fallen-b');
+
+      const elNoGeneralHint = document.getElementById('no-general-hint');
+      const elPanelPeonizh = document.getElementById('panel-peonizh');
+      const elPanelHorllo = document.getElementById('panel-horllo');
+      const elPanelMortefos = document.getElementById('panel-mortefos');
+      const elPanelConvertGeneral = document.getElementById('panel-convert-general');
+      const elConvertButtons = document.getElementById('convert-buttons');
+
+      const elBtnSkillLaser = document.getElementById('btn-skill-laser');
+      const elBtnSkillExplosive = document.getElementById('btn-skill-explosive');
+      const elBtnSkillRam = document.getElementById('btn-skill-ram');
+      const elBtnKnightExplosive = document.getElementById('btn-knight-explosive');
+      const elBtnMortefosBolt = document.getElementById('btn-mortefos-bolt');
+      const elBtnMortefosRam = document.getElementById('btn-mortefos-ram');
+      const elBtnMortefosExplosive = document.getElementById('btn-mortefos-explosive');
+      const elBtnCancelarAccion = document.getElementById('btn-cancelar-accion');
+      const elBtnReiniciar = document.getElementById('btn-reiniciar');
+
+      function sideName(side) {
+        return side === 'w' ? 'Blancas' : 'Negras';
+      }
+
+      function oppSide(side) {
+        return side === 'w' ? 'b' : 'w';
+      }
+
+      function getHomeRow(side) {
+        return side === 'w' ? 7 : 0;
+      }
+
+      function isPeonizh(piece) {
+        return Boolean(piece && piece.isGeneral && piece.type === 'P');
+      }
+
+      function isHorllo(piece) {
+        return Boolean(piece && piece.isGeneral && piece.type === 'N');
+      }
+
+      function isMortefos(piece) {
+        return Boolean(piece && piece.isGeneral && piece.type === 'B');
+      }
+
+      function getPieceDisplayName(piece) {
+        if (!piece) return '';
+        if (piece.isGeneral) {
+          return GENERAL_TITLES[piece.type] || `General ${PIECE_NAMES[piece.type]}`;
+        }
+        return PIECE_NAMES[piece.type];
+      }
+
+      function setStatus(msg) {
+        if (elStatusBar) elStatusBar.textContent = msg;
+      }
+
+      function addLog(msg) {
+        if (!elBattleLog) return;
+        const item = document.createElement('div');
+        item.className = 'py-0.5 border-b border-gray-500/10';
+        item.textContent = `• ${msg}`;
+        elBattleLog.prepend(item);
+      }
+
+      // Diseños SVG personalizados para Generales y piezas estándar
+      function getPeonizhSvg(color) {
+        const isW = color === 'w';
+        const body = isW ? '#f8fafc' : '#1e293b';
+        const stroke = isW ? '#b45309' : '#f59e0b';
+        return `
+          <svg viewBox="0 0 64 64" class="w-10 h-10 aura-peonizh">
+            <!-- Corona de 3 puntas -->
+            <polygon points="18,16 24,7 32,14 40,7 46,16" fill="#f59e0b" stroke="#78350f" stroke-width="2"/>
+            <!-- Yelmo blindado -->
+            <circle cx="32" cy="24" r="10" fill="${body}" stroke="${stroke}" stroke-width="2.5"/>
+            <!-- Visor láser -->
+            <rect x="24" y="21" width="16" height="4" rx="2" fill="#ef4444"/>
+            <!-- Armadura y núcleo -->
+            <path d="M18 52 L22 35 L42 35 L46 52 Z" fill="${body}" stroke="${stroke}" stroke-width="2.5"/>
+            <circle cx="32" cy="43" r="4" fill="#f59e0b"/>
+            <rect x="14" y="52" width="36" height="5" rx="2.5" fill="#d97706"/>
+          </svg>
+        `;
+      }
+
+      function getHorlloSvg(color) {
+        const isW = color === 'w';
+        const body = isW ? '#f8fafc' : '#1e293b';
+        const stroke = isW ? '#0284c7' : '#38bdf8';
+        return `
+          <svg viewBox="0 0 64 64" class="w-10 h-10 aura-horllo">
+            <!-- Torre en la cabeza -->
+            <rect x="23" y="4" width="18" height="10" rx="1.5" fill="#38bdf8" stroke="#0c4a6e" stroke-width="1.8"/>
+            <path d="M23 4 V2 H27 V4 H30 V2 H34 V4 H37 V2 H41 V4" stroke="#0c4a6e" stroke-width="1.8"/>
+            <!-- Cabeza de caballo -->
+            <path d="M22 46 L20 26 L28 15 L42 18 L44 28 L35 32 L41 46 Z" fill="${body}" stroke="${stroke}" stroke-width="2.3"/>
+            <!-- Alfil aliado lateral -->
+            <path d="M11 49 L14 35 L18 49 Z" fill="#a855f7" stroke="#4c1d95" stroke-width="1.5"/>
+            <circle cx="14.5" cy="32" r="2.5" fill="#a855f7"/>
+            <!-- Escudo reforzado frontal -->
+            <path d="M44 28 L54 31 V41 C54 47 49 51 44 53 C39 51 34 47 34 41 V31 Z" fill="#06b6d4" stroke="#0e7490" stroke-width="2"/>
+            <rect x="15" y="52" width="34" height="5" rx="2.5" fill="#0284c7"/>
+          </svg>
+        `;
+      }
+
+      function getMortefosSvg(color) {
+        const isW = color === 'w';
+        const body = isW ? '#f8fafc' : '#1e293b';
+        const stroke = isW ? '#7e22ce' : '#c084fc';
+        return `
+          <svg viewBox="0 0 64 64" class="w-10 h-10 aura-mortefos">
+            <!-- Mitra de Alfil blindada -->
+            <path d="M32 6 C24 14 23 22 26 28 H38 C41 22 40 14 32 6 Z" fill="#a855f7" stroke="#4c1d95" stroke-width="2"/>
+            <circle cx="32" cy="5" r="2.5" fill="#f59e0b"/>
+            <!-- Tubo de mortero pesado -->
+            <rect x="25" y="25" width="14" height="18" rx="3" fill="${body}" stroke="${stroke}" stroke-width="2.4"/>
+            <circle cx="32" cy="34" r="4" fill="#f97316"/>
+            <!-- Estabilizadores laterales -->
+            <path d="M14 50 L24 38 L24 50 Z" fill="#6b21a8"/>
+            <path d="M50 50 L40 38 L40 50 Z" fill="#6b21a8"/>
+            <rect x="14" y="51" width="36" height="5" rx="2.5" fill="#7e22ce"/>
+          </svg>
+        `;
+      }
+
+      function getPieceHtml(piece) {
+        if (!piece) return '';
+        if (isPeonizh(piece)) return getPeonizhSvg(piece.color);
+        if (isHorllo(piece)) return getHorlloSvg(piece.color);
+        if (isMortefos(piece)) return getMortefosSvg(piece.color);
+
+        const symbols = {
+          w: { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙' },
+          b: { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' }
+        };
+        const textClass = piece.color === 'w'
+          ? 'text-white drop-shadow-[0_2px_2px_rgba(0,0,0,0.85)]'
+          : 'text-gray-950 drop-shadow-[0_1px_1px_rgba(255,255,255,0.45)]';
+        const generalRing = piece.isGeneral ? 'ring-2 ring-amber-400 rounded-full px-1' : '';
+        return `<span class="text-3xl sm:text-4xl leading-none select-none ${textClass} ${generalRing}">${symbols[piece.color][piece.type]}</span>`;
+      }
+
+      // Comprueba si el bando puede usar escudos este turno
+      function canUseShield(side) {
+        if (shieldLockedByRam[side]) return false;
+        // Si ya lo usó más de 4 turnos seguidos (es decir, 4 turnos consecutivos completados y aún no lo usó hoy, o superó 4)
+        if (consecutiveShieldTurns[side] >= 4 && !usedShieldThisTurn[side]) {
+          return false;
+        }
+        return true;
+      }
+
+      // Verifica si el aspirante detrás del Rey cumple los requisitos para ascender
+      function canPromoteReserveToGeneral(side) {
+        const res = backKingReserve[side];
+        if (!res || res.isGeneral) return false;
+        const req = GENERAL_REQUIREMENTS[res.type];
+        if (!req) return false;
+
+        if ((res.shields || 0) < req.shields) return false;
+        for (const [pType, needed] of Object.entries(req.pieces)) {
+          if ((res.fusedPieces[pType] || 0) < needed) return false;
+        }
+        return true;
+      }
+
+      // Verifica si una pieza en el tablero puede enviarse al aspirante detrás del Rey
+      function canSendPieceToGeneral(piece) {
+        if (!piece || piece.type === 'K' || piece.isGeneral) return false;
+        const res = backKingReserve[piece.color];
+        if (!res || res.isGeneral) return false;
+        const req = GENERAL_REQUIREMENTS[res.type];
+        if (!req) return false;
+        const needed = req.pieces[piece.type] || 0;
+        const current = res.fusedPieces[piece.type] || 0;
+        return current < needed;
+      }
+
+      function clearTemporaryGuides() {
+        selectedCell = null;
+        legalMoves = [];
+        actionMode = null;
+      }
+
+      function openInitialPieceModal(side) {
+        initialPickSide = side;
+        initialTempType = null;
+        elBtnConfirmarPiezaInicio.disabled = true;
+
+        elModalTurnoBadge.textContent = sideName(side);
+        elModalTitulo.textContent = `${sideName(side)}: elige tu pieza especial detrás del Rey`;
+        elModalOpciones.innerHTML = '';
+
+        const options = [
+          { type: 'P', title: 'Peón → Peonizh', desc: 'Pide 1 Peón + 1 Alfil + 1 Caballo. Láser, Explosivo y Escudo 3×.' },
+          { type: 'N', title: 'Caballo → Horllo', desc: 'Pide 1 Torre + 1 Alfil + 1 Escudo. Embestida / Rompescudos, Explosivo y Escudo 3×.' },
+          { type: 'B', title: 'Alfil → Mortefos', desc: 'Pide 3 Escudos. Mortero omnidireccional, Rayo electrocutador, Embestida y Explosivo.' },
+          { type: 'R', title: 'Torre → General Torre', desc: 'Pide 2 Peones + 1 Caballo.' },
+          { type: 'Q', title: 'Dama → General Dama', desc: 'Pide 2 Peones + 1 Caballo.' }
+        ];
+
+        options.forEach((opt) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'text-left p-3 rounded-xl app-subtle hover:border-amber-500 transition flex flex-col gap-0.5';
+          btn.innerHTML = `
+            <span class="text-xs font-extrabold">${opt.title}</span>
+            <span class="text-[11px] app-muted">${opt.desc}</span>
+          `;
+          btn.addEventListener('click', () => {
+            initialTempType = opt.type;
+            Array.from(elModalOpciones.children).forEach((child) => {
+              child.classList.remove('ring-2', 'ring-amber-500');
+            });
+            btn.classList.add('ring-2', 'ring-amber-500');
+            elBtnConfirmarPiezaInicio.disabled = false;
+          });
+          elModalOpciones.appendChild(btn);
+        });
+
+        elModalInicio.classList.remove('hidden');
+      }
+
+      function initGame() {
+        board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+        turn = 'w';
+        selectedCell = null;
+        legalMoves = [];
+        actionMode = null;
+        gameOver = false;
+
+        backKingReserve = { w: null, b: null };
+        fallenPawns = { w: 0, b: 0 };
+        consecutiveShieldTurns = { w: 0, b: 0 };
+        usedShieldThisTurn = { w: false, b: false };
+        shieldLockedByRam = { w: false, b: false };
+
+        // Formación inicial 4x8
+        const backRank = ['R', 'N', 'B', 'K'];
+        for (let c = 0; c < COLS; c++) {
+          board[0][c] = { color: 'b', type: backRank[c], moved: false, shields: 0, isGeneral: false, stunTurns: 0, ramCooldown: 0 };
+          board[1][c] = { color: 'b', type: 'P', moved: false, shields: 0, isGeneral: false, stunTurns: 0, ramCooldown: 0 };
+
+          board[6][c] = { color: 'w', type: 'P', moved: false, shields: 0, isGeneral: false, stunTurns: 0, ramCooldown: 0 };
+          board[7][c] = { color: 'w', type: backRank[c], moved: false, shields: 0, isGeneral: false, stunTurns: 0, ramCooldown: 0 };
+        }
+
+        elBattleLog.innerHTML = '';
+        addLog('Nueva partida 4×8 iniciada.');
+        openInitialPieceModal('w');
+        renderAll();
+      }
+
+      // Cálculo de movimientos legales de una pieza
+      function computeLegalMoves(r, c) {
+        const piece = board[r][c];
+        if (!piece || piece.stunTurns > 0) return [];
+
+        const moves = [];
+        const dir = piece.color === 'w' ? -1 : 1;
+
+        const addIfValid = (nr, nc, canCapture = true, mustCapture = false) => {
+          if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return false;
+          const target = board[nr][nc];
+          if (!target) {
+            if (!mustCapture) moves.push({ r: nr, c: nc });
+            return true;
+          }
+          if (target.color !== piece.color && canCapture) {
+            moves.push({ r: nr, c: nc });
+          }
+          return false;
+        };
+
+        const slideDirs = (dirs) => {
+          for (const [dr, dc] of dirs) {
+            let nr = r + dr;
+            let nc = c + dc;
+            while (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) {
+              const cont = addIfValid(nr, nc, true, false);
+              if (!cont) break;
+              nr += dr;
+              nc += dc;
+            }
+          }
+        };
+
+        // Mortefos se mueve como mortero en cualquier dirección
+        if (isMortefos(piece)) {
+          slideDirs([
+            [-1, 0], [1, 0], [0, -1], [0, 1],
+            [-1, -1], [-1, 1], [1, -1], [1, 1]
+          ]);
+          return moves;
+        }
+
+        switch (piece.type) {
+          case 'P': {
+            addIfValid(r + dir, c, false, false);
+            if (!piece.moved && board[r + dir]?.[c] === null) {
+              addIfValid(r + dir * 2, c, false, false);
+            }
+            addIfValid(r + dir, c - 1, true, true);
+            addIfValid(r + dir, c + 1, true, true);
+            break;
+          }
+          case 'N': {
+            const jumps = [
+              [-2, -1], [-2, 1], [-1, -2], [-1, 2],
+              [1, -2], [1, 2], [2, -1], [2, 1]
+            ];
+            jumps.forEach(([dr, dc]) => addIfValid(r + dr, c + dc));
+            break;
+          }
+          case 'B': {
+            slideDirs([[-1, -1], [-1, 1], [1, -1], [1, 1]]);
+            break;
+          }
+          case 'R': {
+            slideDirs([[-1, 0], [1, 0], [0, -1], [0, 1]]);
+            break;
+          }
+          case 'Q': {
+            slideDirs([
+              [-1, 0], [1, 0], [0, -1], [0, 1],
+              [-1, -1], [-1, 1], [1, -1], [1, 1]
+            ]);
+            break;
+          }
+          case 'K': {
+            for (let dr = -1; dr <= 1; dr++) {
+              for (let dc = -1; dc <= 1; dc++) {
+                if (dr !== 0 || dc !== 0) addIfValid(r + dr, c + dc);
+              }
+            }
+            break;
+          }
+        }
+
+        return moves;
+      }
+
+      // Casillas objetivo del Láser frontal de Peonizh (hasta 3 casillas hacia delante)
+      function getLaserTargets(r, c) {
+        const piece = board[r][c];
+        if (!piece) return [];
+        const dir = piece.color === 'w' ? -1 : 1;
+        const targets = [];
+        for (let step = 1; step <= 3; step++) {
+          const nr = r + dir * step;
+          if (nr >= 0 && nr < ROWS) {
+            targets.push({ r: nr, c });
+          }
+        }
+        return targets;
+      }
+
+      // Impacto sobre una pieza considerando escudos y contagio de electrocución
+      function applyHitToSquare(r, c, attackerPiece = null, ignoreShields = false) {
+        const target = board[r][c];
+        if (!target) return;
+
+        if (!ignoreShields && target.shields > 0) {
+          target.shields -= 1;
+          addLog(`🛡️ Escudo de ${getPieceDisplayName(target)} (${sideName(target.color)}) absorbió el impacto. Restantes: ${target.shields}.`);
+          return;
+        }
+
+        // Si estaba electrocutado y lo mata una pieza aliada del atacante, hereda el aturdimiento por 1 turno
+        if (target.stunTurns > 0 && attackerPiece) {
+          attackerPiece.stunTurns = 1;
+          addLog(`⚡ ${getPieceDisplayName(attackerPiece)} heredó la electrocución por 1 turno al eliminar a ${getPieceDisplayName(target)}.`);
+        }
+
+        if (target.type === 'P') {
+          fallenPawns[target.color] += 1;
+        }
+
+        const defeatedKing = target.type === 'K';
+        const loserSide = target.color;
+        addLog(`💥 ${getPieceDisplayName(target)} (${sideName(target.color)}) fue eliminado.`);
+        board[r][c] = null;
+
+        if (defeatedKing) {
+          gameOver = true;
+          const winner = sideName(oppSide(loserSide));
+          setStatus(`🏆 ¡Victoria para ${winner}! El Rey enemigo ha caído.`);
+          addLog(`🏆 ¡${winner} ganan la partida!`);
+        }
+      }
+
+      function triggerPeonizhLaser(targetR, targetC) {
+        if (!selectedCell) return;
+        const attacker = board[selectedCell.r][selectedCell.c];
+        const dir = attacker.color === 'w' ? -1 : 1;
+        const maxSteps = Math.abs(targetR - selectedCell.r);
+
+        addLog(`⚡ ${getPieceDisplayName(attacker)} dispara su Láser frontal.`);
+        for (let step = 1; step <= maxSteps; step++) {
+          const nr = selectedCell.r + dir * step;
+          if (board[nr]?.[selectedCell.c]) {
+            applyHitToSquare(nr, selectedCell.c, attacker, false);
+          }
+        }
+        endTurn();
+      }
+
+      function triggerExplosiveAt(r, c) {
+        const attacker = selectedCell && selectedCell.r !== undefined ? board[selectedCell.r][selectedCell.c] : null;
+        addLog(`💣 Explosivo detonado en ${String.fromCharCode(65 + c)}${8 - r}.`);
+        if (board[r][c]) {
+          applyHitToSquare(r, c, attacker, false);
+        }
+        endTurn();
+      }
+
+      function triggerDefensiveBoltAt(r, c) {
+        const target = board[r][c];
+        if (!target || target.color === turn) {
+          setStatus('Selecciona una pieza enemiga para electrocutarla con Posición defensiva.');
+          return;
+        }
+        target.stunTurns = 1;
+        addLog(`⚡ Mortefos electrocutó a ${getPieceDisplayName(target)} (${sideName(target.color)}) por 1 turno.`);
+        endTurn();
+      }
+
+      // Embestida / Rompescudos (Horllo y Mortefos)
+      function executeKnightGeneralRam() {
+        if (gameOver || initialPickSide) return;
+        if (!selectedCell || selectedCell.r === undefined) return;
+        const piece = board[selectedCell.r][selectedCell.c];
+        if ((!isHorllo(piece) && !isMortefos(piece)) || piece.color !== turn) {
+          setStatus('Selecciona a Horllo o Mortefos en el tablero para usar Embestida / Rompescudos.');
+          return;
+        }
+        if (piece.ramCooldown > 0) {
+          setStatus(`Embestida en enfriamiento por ${piece.ramCooldown} turno(s) más.`);
+          return;
+        }
+
+        const dir = piece.color === 'w' ? -1 : 1;
+        let nr = selectedCell.r + dir;
+        let hitEnemy = null;
+        let hitRow = -1;
+        let lastFreeRow = selectedCell.r;
+
+        while (nr >= 0 && nr < ROWS) {
+          const cellPiece = board[nr][selectedCell.c];
+          if (!cellPiece) {
+            lastFreeRow = nr;
+            nr += dir;
+            continue;
+          }
+          if (cellPiece.color === piece.color) {
+            break;
+          }
+          hitEnemy = cellPiece;
+          hitRow = nr;
+          break;
+        }
+
+        if (!hitEnemy) {
+          // Avanza hacia delante y entra en enfriamiento de 2 turnos
+          board[selectedCell.r][selectedCell.c] = null;
+          piece.ramCooldown = 2;
+          piece.moved = true;
+          board[lastFreeRow][selectedCell.c] = piece;
+          addLog(`🛡️ ${getPieceDisplayName(piece)} embistió sin enemigos delante y entra en enfriamiento por 2 turnos.`);
+          endTurn();
+          return;
+        }
+
+        if (hitEnemy.shields < 2) {
+          // Rompe su escudo (si tenía 1) y elimina la pieza
+          const prevShields = hitEnemy.shields;
+          hitEnemy.shields = 0;
+          addLog(`💥 Embestida de ${getPieceDisplayName(piece)} destruyó ${prevShields > 0 ? 'el escudo y ' : ''}a ${getPieceDisplayName(hitEnemy)}!`);
+          applyHitToSquare(hitRow, selectedCell.c, piece, true);
+          if (!board[hitRow][selectedCell.c]) {
+            board[selectedCell.r][selectedCell.c] = null;
+            piece.moved = true;
+            board[hitRow][selectedCell.c] = piece;
+          }
+        } else {
+          // Tiene 2 o más escudos: rompe 2 escudos y bloquea escudos del rival el próximo turno
+          hitEnemy.shields -= 2;
+          shieldLockedByRam[oppSide(turn)] = true;
+          addLog(`🛡️ ¡Rompescudos! ${getPieceDisplayName(piece)} rompió 2 escudos de ${getPieceDisplayName(hitEnemy)} (restan ${hitEnemy.shields}) y bloqueó los escudos de ${sideName(oppSide(turn))} en su próximo turno.`);
+        }
+
+        endTurn();
+      }
+
+      // Asignar escudo gratis a una pieza en tablero o retaguardia
+      function giveShieldToPiece(targetPiece, isBackSlot = false) {
+        if (!canUseShield(turn)) {
+          setStatus('No puedes usar escudos este turno.');
+          return false;
+        }
+
+        // Peonizh y Horllo reciben escudo 3 veces más duradero (3 cargas)
+        const shieldGain = (isPeonizh(targetPiece) || isHorllo(targetPiece)) ? 3 : 1;
+        targetPiece.shields = Math.max(targetPiece.shields || 0, 0) + shieldGain;
+        usedShieldThisTurn[turn] = true;
+
+        addLog(`🛡️ ${sideName(turn)} equiparon escudo (+${shieldGain}) a ${getPieceDisplayName(targetPiece)}${isBackSlot ? ' (detrás del Rey)' : ''}.`);
+
+        // Si estaba en retaguardia y ya cumple requisitos para ascender a General
+        if (isBackSlot && canPromoteReserveToGeneral(turn)) {
+          promoteReserveToGeneral(turn);
+        }
+
+        clearTemporaryGuides();
+        setStatus(`Escudo equipado. Puedes continuar tu movimiento de ${sideName(turn)}.`);
+        renderAll();
+        return true;
+      }
+
+      // Ascender el aspirante detrás del Rey a General
+      function promoteReserveToGeneral(side) {
+        const res = backKingReserve[side];
+        if (!res || res.isGeneral) return;
+        res.isGeneral = true;
+
+        // Peonizh y Horllo obtienen escudo 3x
+        if (res.type === 'P' || res.type === 'N') {
+          res.shields = Math.max(res.shields || 0, 3);
+        }
+        // Mortefos tiene Armada lenta: no puede salir al tablero por 2 turnos
+        if (res.type === 'B') {
+          res.slowArmadaWait = 2;
+          addLog(`⏳ Armada lenta activada: Mortefos debe esperar 2 turnos en retaguardia antes de salir al tablero.`);
+        }
+
+        addLog(`👑 ¡${sideName(side)} han creado a ${getPieceDisplayName(res)} en su retaguardia!`);
+      }
+
+      // Enviar pieza requerida al aspirante detrás del Rey
+      function sendPieceToBackGeneral(r, c) {
+        const piece = board[r][c];
+        const res = backKingReserve[turn];
+        if (!piece || !res || piece.color !== turn || !canSendPieceToGeneral(piece)) return;
+
+        res.fusedPieces[piece.type] = (res.fusedPieces[piece.type] || 0) + 1;
+        board[r][c] = null;
+        addLog(`📥 ${sideName(turn)} enviaron ${PIECE_NAMES[piece.type]} al aspirante ${PIECE_NAMES[res.type]} detrás del Rey.`);
+
+        if (canPromoteReserveToGeneral(turn)) {
+          promoteReserveToGeneral(turn);
+        }
+
+        endTurn();
+      }
+
+      // Convertir un General en otra pieza
+      function convertGeneralType(newType) {
+        if (gameOver || initialPickSide || !selectedCell) return;
+
+        let targetPiece = null;
+        if (selectedCell.backSlot) {
+          targetPiece = backKingReserve[selectedCell.backSlot];
+        } else {
+          targetPiece = board[selectedCell.r]?.[selectedCell.c];
+        }
+
+        if (!targetPiece || !targetPiece.isGeneral || targetPiece.color !== turn || targetPiece.type === newType) {
+          return;
+        }
+
+        const oldName = getPieceDisplayName(targetPiece);
+        targetPiece.type = newType;
+        if (newType === 'P' || newType === 'N') {
+          targetPiece.shields = Math.max(targetPiece.shields || 0, 3);
+        }
+        addLog(`🔄 ${oldName} (${sideName(turn)}) se convirtió en ${getPieceDisplayName(targetPiece)}.`);
+        endTurn();
+      }
+
+      // Finalizar el turno actual y actualizar contadores
+      function endTurn() {
+        if (gameOver) {
+          clearTemporaryGuides();
+          renderAll();
+          return;
+        }
+
+        // Actualizar racha de escudos del bando que acaba de jugar
+        if (usedShieldThisTurn[turn]) {
+          consecutiveShieldTurns[turn] += 1;
+        } else {
+          consecutiveShieldTurns[turn] = 0;
+        }
+        usedShieldThisTurn[turn] = false;
+        shieldLockedByRam[turn] = false;
+
+        // Reducir enfriamientos y aturdimientos de las piezas del bando que termina turno
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const p = board[r][c];
+            if (p && p.color === turn) {
+              if (p.stunTurns > 0) p.stunTurns -= 1;
+              if (p.ramCooldown > 0) p.ramCooldown -= 1;
+            }
+          }
+        }
+
+        // Reducir espera de Armada lenta si Mortefos está listo en retaguardia
+        const res = backKingReserve[turn];
+        if (res && res.isGeneral && res.slowArmadaWait > 0) {
+          res.slowArmadaWait -= 1;
+          if (res.slowArmadaWait === 0) {
+            addLog(`✅ Mortefos (${sideName(turn)}) completó Armada lenta y ya puede salir al tablero.`);
+          }
+        }
+
+        turn = oppSide(turn);
+        clearTemporaryGuides();
+
+        const shieldBlockedMsg = !canUseShield(turn)
+          ? ' (Escudos desactivados este turno)'
+          : '';
+        setStatus(`Turno de ${sideName(turn)}${shieldBlockedMsg}.`);
+        renderAll();
+      }
+
+      // Manejo de clic en el espacio detrás del Rey
+      function handleBackSlotClick(side) {
+        if (gameOver || initialPickSide) return;
+        const reserve = backKingReserve[side];
+
+        // Revivir peón en retaguardia si está vacía
+        if (actionMode === 'revive' && side === turn) {
+          if (reserve === null && fallenPawns[side] > 0) {
+            backKingReserve[side] = {
+              color: side,
+              type: 'P',
+              moved: false,
+              shields: 0,
+              isGeneral: false,
+              fusedPieces: {},
+              stunTurns: 0,
+              ramCooldown: 0
+            };
+            fallenPawns[side] -= 1;
+            addLog(`♻️ ${sideName(side)} revivieron un Peón gratis detrás de su Rey.`);
+            endTurn();
+          } else {
+            setStatus('El espacio detrás de tu Rey ya está ocupado; elige una casilla libre en tu fila inicial.');
+          }
+          return;
+        }
+
+        // Equipar escudo en la pieza detrás del Rey
+        if (actionMode === 'shield' && side === turn) {
+          if (!reserve) {
+            setStatus('No tienes ninguna pieza detrás de tu Rey.');
+            return;
+          }
+          giveShieldToPiece(reserve, true);
+          return;
+        }
+
+        // Enviar pieza seleccionada del tablero hacia el aspirante a General
+        if (selectedCell && selectedCell.r !== undefined && side === turn) {
+          const boardPiece = board[selectedCell.r][selectedCell.c];
+          if (boardPiece && boardPiece.color === turn && canSendPieceToGeneral(boardPiece)) {
+            sendPieceToBackGeneral(selectedCell.r, selectedCell.c);
+            return;
+          }
+        }
+
+        // Seleccionar el General en retaguardia para desplegarlo al tablero
+        if (reserve && side === turn) {
+          if (reserve.isGeneral && reserve.slowArmadaWait > 0) {
+            setStatus(`⏳ Armada lenta: Mortefos debe esperar ${reserve.slowArmadaWait} turno(s) más antes de salir al tablero.`);
+            return;
+          }
+
+          selectedCell = { backSlot: side };
+          legalMoves = [];
+          if (reserve.isGeneral) {
+            const homeRow = getHomeRow(side);
+            for (let c = 0; c < COLS; c++) {
+              if (board[homeRow][c] === null) {
+                legalMoves.push({ r: homeRow, c });
+              }
+            }
+            if (legalMoves.length === 0) {
+              setStatus('Libera al menos una casilla en tu fila inicial para desplegar a tu General.');
+            } else {
+              setStatus(`Selecciona una casilla libre en tu fila inicial (${side === 'w' ? '1' : '8'}) para desplegar a ${getPieceDisplayName(reserve)}.`);
+            }
+          } else {
+            const req = GENERAL_REQUIREMENTS[reserve.type];
+            setStatus(`Aspirante ${PIECE_NAMES[reserve.type]}: requiere ${req.label}.`);
+          }
+          renderAll();
+        }
+      }
+
+      // Manejo de clic en una casilla del tablero
+      function handleSquareClick(r, c) {
+        if (gameOver || initialPickSide) return;
+        const clickedPiece = board[r][c];
+
+        // 1. Modo equipar escudo
+        if (actionMode === 'shield') {
+          if (!clickedPiece || clickedPiece.color !== turn) {
+            setStatus('Selecciona una pieza aliada para equiparle el escudo.');
+            return;
+          }
+          giveShieldToPiece(clickedPiece, false);
+          return;
+        }
+
+        // 2. Modo revivir peón (gratis para siempre)
+        if (actionMode === 'revive') {
+          const homeRow = getHomeRow(turn);
+          if (r !== homeRow || clickedPiece !== null) {
+            setStatus(`Elige una casilla vacía en tu fila inicial (${turn === 'w' ? '1' : '8'}) o detrás de tu Rey.`);
+            return;
+          }
+          board[r][c] = {
+            color: turn,
+            type: 'P',
+            moved: false,
+            shields: 0,
+            isGeneral: false,
+            stunTurns: 0,
+            ramCooldown: 0
+          };
+          fallenPawns[turn] -= 1;
+          addLog(`♻️ ${sideName(turn)} revivieron un Peón gratis en ${String.fromCharCode(65 + c)}${8 - r}.`);
+          endTurn();
+          return;
+        }
+
+        // 3. Modo Láser de Peonizh
+        if (actionMode === 'peonizh-laser' && selectedCell && selectedCell.r !== undefined) {
+          const targets = getLaserTargets(selectedCell.r, selectedCell.c);
+          if (targets.some((t) => t.r === r && t.c === c)) {
+            triggerPeonizhLaser(r, c);
+          } else {
+            setStatus('Toca una de las casillas iluminadas frente a Peonizh.');
+          }
+          return;
+        }
+
+        // 4. Modo Explosivo (Peonizh, Horllo, Mortefos)
+        if (actionMode === 'peonizh-explosive') {
+          triggerExplosiveAt(r, c);
+          return;
+        }
+
+        // 5. Modo Rayo de Posición Defensiva (Mortefos)
+        if (actionMode === 'mortefos-bolt') {
+          triggerDefensiveBoltAt(r, c);
+          return;
+        }
+
+        // 6. Despliegue de General desde detrás del Rey
+        if (selectedCell && selectedCell.backSlot === turn) {
+          const isTarget = legalMoves.some((m) => m.r === r && m.c === c);
+          if (isTarget) {
+            const generalPiece = backKingReserve[turn];
+            backKingReserve[turn] = null;
+            generalPiece.moved = true;
+            board[r][c] = generalPiece;
+            addLog(`🚀 ¡${getPieceDisplayName(generalPiece)} (${sideName(turn)}) entró al tablero en ${String.fromCharCode(65 + c)}${8 - r}!`);
+            endTurn();
+            return;
+          }
+        }
+
+        // 7. Ejecutar movimiento o captura legal si hay pieza seleccionada
+        if (selectedCell && selectedCell.r !== undefined) {
+          const isMove = legalMoves.some((m) => m.r === r && m.c === c);
+          if (isMove) {
+            const mover = board[selectedCell.r][selectedCell.c];
+            const target = board[r][c];
+
+            if (target) {
+              if (target.shields > 0) {
+                // El escudo absorbe el golpe y el atacante permanece en su casilla
+                applyHitToSquare(r, c, mover, false);
+                endTurn();
+                return;
+              }
+              applyHitToSquare(r, c, mover, true);
+              if (gameOver) return;
+            }
+
+            board[selectedCell.r][selectedCell.c] = null;
+            mover.moved = true;
+            board[r][c] = mover;
+            addLog(`${getPieceDisplayName(mover)} (${sideName(turn)}) → ${String.fromCharCode(65 + c)}${8 - r}`);
+            endTurn();
+            return;
+          }
+        }
+
+        // 8. Seleccionar pieza propia
+        if (clickedPiece && clickedPiece.color === turn) {
+          selectedCell = { r, c };
+          actionMode = null;
+          legalMoves = computeLegalMoves(r, c);
+
+          if (clickedPiece.stunTurns > 0) {
+            setStatus(`⚡ ${getPieceDisplayName(clickedPiece)} está electrocutado y no puede moverse ni atacar este turno.`);
+          } else if (canSendPieceToGeneral(clickedPiece)) {
+            setStatus(`${getPieceDisplayName(clickedPiece)} seleccionado. Puedes moverlo o tocar el espacio detrás de tu Rey para enviarlo al General.`);
+          } else {
+            setStatus(`${getPieceDisplayName(clickedPiece)} seleccionado.`);
+          }
+          renderAll();
+          return;
+        }
+
+        clearTemporaryGuides();
+        renderAll();
+      }
+
+      function renderBackSlots() {
+        ['w', 'b'].forEach((side) => {
+          const slotEl = side === 'w' ? elBackSlotW : elBackSlotB;
+          const badgeEl = side === 'w' ? elBadgeReqW : elBadgeReqB;
+          const actionsEl = side === 'w' ? elBackActionsW : elBackActionsB;
+          const res = backKingReserve[side];
+
+          actionsEl.innerHTML = '';
+
+          if (!res) {
+            badgeEl.textContent = 'Vacío';
+            slotEl.innerHTML = `<span class="text-xs app-muted">Sin pieza en retaguardia</span>`;
+            slotEl.classList.remove('ring-2', 'ring-emerald-500', 'ring-amber-500');
+            return;
+          }
+
+          // Resaltar si la pieza seleccionada en el tablero puede enviarse aquí
+          const boardPiece = selectedCell && selectedCell.r !== undefined ? board[selectedCell.r][selectedCell.c] : null;
+          const canReceive = side === turn && boardPiece && boardPiece.color === turn && canSendPieceToGeneral(boardPiece);
+          slotEl.classList.toggle('ring-2', Boolean(canReceive || (selectedCell && selectedCell.backSlot === side)));
+          slotEl.classList.toggle('ring-emerald-500', Boolean(canReceive));
+          slotEl.classList.toggle('ring-amber-500', Boolean(!canReceive && selectedCell && selectedCell.backSlot === side));
+
+          if (res.isGeneral) {
+            const waitText = res.slowArmadaWait > 0 ? `Armada lenta: ${res.slowArmadaWait}t` : '¡Listo para salir!';
+            badgeEl.textContent = waitText;
+            slotEl.innerHTML = `
+              <div class="flex items-center gap-2.5">
+                ${getPieceHtml(res)}
+                <div>
+                  <div class="text-xs font-extrabold">${getPieceDisplayName(res)}</div>
+                  <div class="text-[11px] app-muted">Escudos: ${res.shields || 0} • ${waitText}</div>
+                </div>
+              </div>
+            `;
+          } else {
+            const req = GENERAL_REQUIREMENTS[res.type];
+            const progressParts = [];
+            for (const [pType, needed] of Object.entries(req.pieces)) {
+              progressParts.push(`${PIECE_NAMES[pType]} ${res.fusedPieces[pType] || 0}/${needed}`);
+            }
+            if (req.shields > 0) {
+              progressParts.push(`Escudos ${res.shields || 0}/${req.shields}`);
+            }
+            badgeEl.textContent = progressParts.join(' • ');
+
+            slotEl.innerHTML = `
+              <div class="flex items-center gap-2.5">
+                ${getPieceHtml(res)}
+                <div>
+                  <div class="text-xs font-extrabold">Aspirante: ${PIECE_NAMES[res.type]} → ${GENERAL_TITLES[res.type]}</div>
+                  <div class="text-[11px] app-muted">Req: ${req.label}</div>
+                </div>
+              </div>
+            `;
+
+            if (canReceive) {
+              const btnSend = document.createElement('button');
+              btnSend.type = 'button';
+              btnSend.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-600 text-white hover:bg-emerald-500 transition';
+              btnSend.textContent = `📥 Enviar ${PIECE_NAMES[boardPiece.type]} al General`;
+              btnSend.addEventListener('click', (e) => {
+                e.stopPropagation();
+                sendPieceToBackGeneral(selectedCell.r, selectedCell.c);
+              });
+              actionsEl.appendChild(btnSend);
+            }
+          }
+        });
+      }
+
+      function renderGeneralPanels() {
+        let activePiece = null;
+        if (selectedCell) {
+          if (selectedCell.backSlot) {
+            activePiece = backKingReserve[selectedCell.backSlot];
+          } else {
+            activePiece = board[selectedCell.r]?.[selectedCell.c];
+          }
+        }
+
+        const showGeneral = Boolean(activePiece && activePiece.isGeneral && activePiece.color === turn);
+        elNoGeneralHint.classList.toggle('hidden', showGeneral);
+        elPanelPeonizh.classList.toggle('hidden', !showGeneral || activePiece.type !== 'P');
+        elPanelHorllo.classList.toggle('hidden', !showGeneral || activePiece.type !== 'N');
+        elPanelMortefos.classList.toggle('hidden', !showGeneral || activePiece.type !== 'B');
+        elPanelConvertGeneral.classList.toggle('hidden', !showGeneral);
+
+        if (showGeneral) {
+          // Actualizar estado de enfriamiento de Embestida
+          const ramDisabled = (activePiece.ramCooldown || 0) > 0 || Boolean(selectedCell.backSlot);
+          if (elBtnSkillRam) {
+            elBtnSkillRam.disabled = ramDisabled;
+            elBtnSkillRam.textContent = activePiece.ramCooldown > 0
+              ? `🛡️ Embestida (${activePiece.ramCooldown}t)`
+              : '🛡️ Embestida';
+          }
+          if (elBtnMortefosRam) {
+            elBtnMortefosRam.disabled = ramDisabled;
+            elBtnMortefosRam.textContent = activePiece.ramCooldown > 0
+              ? `🛡️ Emb. (${activePiece.ramCooldown}t)`
+              : '🛡️ Embestida';
+          }
+
+          // Renderizar botones para convertir General en otra pieza
+          elConvertButtons.innerHTML = '';
+          ['P', 'N', 'B', 'R', 'Q'].forEach((t) => {
+            if (t === activePiece.type) return;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold app-subtle hover:border-amber-500 transition';
+            btn.textContent = `${PIECE_NAMES[t]} (${GENERAL_TITLES[t]})`;
+            btn.addEventListener('click', () => convertGeneralType(t));
+            elConvertButtons.appendChild(btn);
+          });
+        }
+      }
+
+      function renderBoard() {
+        elBoard.innerHTML = '';
+        const laserTargets = (actionMode === 'peonizh-laser' && selectedCell && selectedCell.r !== undefined)
+          ? getLaserTargets(selectedCell.r, selectedCell.c)
+          : [];
+
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const sq = document.createElement('button');
+            sq.type = 'button';
+            const isLight = (r + c) % 2 === 0;
+            sq.className = `square-btn ${isLight ? 'sq-light' : 'sq-dark'}`;
+
+            if (selectedCell && selectedCell.r === r && selectedCell.c === c) {
+              sq.classList.add('square-selected');
+            }
+
+            const isLegal = legalMoves.some((m) => m.r === r && m.c === c);
+            if (isLegal) {
+              if (board[r][c]) {
+                sq.classList.add('square-capture');
+              } else {
+                sq.classList.add('square-legal');
+              }
+            }
+
+            if (laserTargets.some((t) => t.r === r && t.c === c) || actionMode === 'peonizh-explosive') {
+              sq.classList.add('square-target-skill');
+            }
+
+            const piece = board[r][c];
+            if (piece) {
+              const wrapper = document.createElement('div');
+              wrapper.className = 'relative flex items-center justify-center w-full h-full';
+              wrapper.innerHTML = getPieceHtml(piece);
+
+              if (piece.shields > 0) {
+                const ring = document.createElement('div');
+                ring.className = 'shield-ring';
+                wrapper.appendChild(ring);
+
+                if (piece.shields > 1) {
+                  const badge = document.createElement('span');
+                  badge.className = 'absolute bottom-0.5 right-0.5 text-[10px] font-extrabold bg-cyan-600 text-white rounded-full px-1 leading-tight';
+                  badge.textContent = `×${piece.shields}`;
+                  wrapper.appendChild(badge);
+                }
+              }
+
+              if (piece.stunTurns > 0) {
+                const stun = document.createElement('span');
+                stun.className = 'stun-badge';
+                stun.textContent = '⚡';
+                wrapper.appendChild(stun);
+              }
+
+              sq.appendChild(wrapper);
+            }
+
+            sq.addEventListener('click', () => handleSquareClick(r, c));
+            elBoard.appendChild(sq);
+          }
+        }
+      }
+
+      function renderAll() {
+        elTurnPill.textContent = `Turno: ${sideName(turn)}`;
+        elTurnPill.className = `px-3 py-1.5 rounded-xl text-xs font-bold text-white ${turn === 'w' ? 'bg-blue-600' : 'bg-slate-800'}`;
+
+        // Estado del escudo gratis (máx. 4 turnos seguidos)
+        const streak = consecutiveShieldTurns[turn];
+        const shieldAllowed = canUseShield(turn) && !gameOver && !initialPickSide;
+        elShieldStreakBadge.textContent = `Racha: ${streak}/4 turnos`;
+        elBtnComprarEscudo.disabled = !shieldAllowed;
+        elBtnComprarEscudo.textContent = shieldAllowed
+          ? 'Equipar Escudo Gratis (0 pts)'
+          : 'Escudo desactivado este turno';
+
+        // Revivir peones (gratis para siempre)
+        elFallenW.textContent = fallenPawns.w;
+        elFallenB.textContent = fallenPawns.b;
+        elBtnRevivirW.disabled = gameOver || Boolean(initialPickSide) || turn !== 'w' || fallenPawns.w <= 0;
+        elBtnRevivirB.disabled = gameOver || Boolean(initialPickSide) || turn !== 'b' || fallenPawns.b <= 0;
+
+        renderBackSlots();
+        renderGeneralPanels();
+        renderBoard();
+      }
+
+      // Eventos de interfaz
+      if (elBtnConfirmarPiezaInicio) {
+        elBtnConfirmarPiezaInicio.addEventListener('click', () => {
+          if (!initialPickSide || !initialTempType) return;
+
+          const chosenSide = initialPickSide;
+          backKingReserve[chosenSide] = {
+            color: chosenSide,
+            type: initialTempType,
+            moved: false,
+            shields: 0,
+            isGeneral: false,
+            fusedPieces: {},
+            stunTurns: 0,
+            ramCooldown: 0,
+            slowArmadaWait: 0
+          };
+
+          addLog(`${sideName(chosenSide)} fijaron ${PIECE_NAMES[initialTempType]} detrás de su Rey.`);
+
+          if (chosenSide === 'w') {
+            openInitialPieceModal('b');
+            setStatus('Negras: elige tu pieza especial en el menú.');
+          } else {
+            initialPickSide = null;
+            initialTempType = null;
+            elModalInicio.classList.add('hidden');
+            setStatus('¡Listo! Turno de Blancas.');
+            addLog('¡Comienza la batalla! Turno de Blancas.');
+          }
+
+          renderAll();
+        });
+      }
+
+      if (elBackSlotW) elBackSlotW.addEventListener('click', () => handleBackSlotClick('w'));
+      if (elBackSlotB) elBackSlotB.addEventListener('click', () => handleBackSlotClick('b'));
+
+      if (elBtnComprarEscudo) {
+        elBtnComprarEscudo.addEventListener('click', () => {
+          if (gameOver || initialPickSide) return;
+          if (!canUseShield(turn)) {
+            setStatus('No puedes equipar escudos en este momento.');
+            return;
+          }
+          clearTemporaryGuides();
+          actionMode = 'shield';
+          setStatus('Toca una pieza aliada (en el tablero o detrás de tu Rey) para equiparle 1 escudo gratis.');
+          renderAll();
+        });
+      }
+
+      function startRevivePawn(side) {
+        if (gameOver || initialPickSide || side !== turn) return;
+        if (fallenPawns[side] <= 0) return;
+
+        const homeRow = getHomeRow(side);
+        const hasSpace = board[homeRow].some((cell) => cell === null) || backKingReserve[side] === null;
+        if (!hasSpace) {
+          setStatus('No tienes espacio libre en tu fila inicial ni detrás de tu Rey para revivir.');
+          return;
+        }
+
+        clearTemporaryGuides();
+        actionMode = 'revive';
+        setStatus(`Revivir Peón (gratis para siempre): elige una casilla libre en tu fila inicial (${side === 'w' ? '1' : '8'}) o detrás de tu Rey.`);
+        renderAll();
+      }
+
+      if (elBtnRevivirW) elBtnRevivirW.addEventListener('click', () => startRevivePawn('w'));
+      if (elBtnRevivirB) elBtnRevivirB.addEventListener('click', () => startRevivePawn('b'));
+
+      if (elBtnSkillLaser) {
+        elBtnSkillLaser.addEventListener('click', () => {
+          if (gameOver || initialPickSide) return;
+          const piece = selectedCell && selectedCell.r !== undefined ? board[selectedCell.r][selectedCell.c] : null;
+          if (!isPeonizh(piece) || piece.color !== turn) {
+            setStatus('Selecciona a tu Peonizh (General Peón) en el tablero para disparar el Láser.');
+            return;
+          }
+          const targets = getLaserTargets(selectedCell.r, selectedCell.c);
+          if (targets.length === 0) {
+            setStatus('No hay casillas al frente para disparar el Láser.');
+            return;
+          }
+          actionMode = 'peonizh-laser';
+          setStatus('⚡ Láser listo: toca cualquiera de las casillas marcadas frente a Peonizh (consume 1 turno).');
+          renderAll();
+        });
+      }
+
+      if (elBtnSkillExplosive) {
+        elBtnSkillExplosive.addEventListener('click', () => {
+          if (gameOver || initialPickSide) return;
+          const piece = selectedCell && selectedCell.r !== undefined ? board[selectedCell.r][selectedCell.c] : null;
+          if (!isPeonizh(piece) || piece.color !== turn) {
+            setStatus('Selecciona a tu Peonizh (General Peón) en el tablero para lanzar el Explosivo.');
+            return;
+          }
+          actionMode = 'peonizh-explosive';
+          setStatus('💣 Explosivo listo: toca cualquier casilla del tablero para detonarlo (consume 1 turno).');
+          renderAll();
+        });
+      }
+
+      if (elBtnKnightExplosive) {
+        elBtnKnightExplosive.addEventListener('click', () => {
+          if (gameOver || initialPickSide) return;
+          const piece = selectedCell && selectedCell.r !== undefined ? board[selectedCell.r][selectedCell.c] : null;
+          if (!isHorllo(piece) || piece.color !== turn) {
+            setStatus('Selecciona a tu Horllo (General Caballo) en el tablero para lanzar el Explosivo.');
+            return;
+          }
+          actionMode = 'peonizh-explosive';
+          setStatus('💣 Explosivo de Horllo listo: toca cualquier casilla del tablero para detonarlo (consume 1 turno).');
+          renderAll();
+        });
+      }
+
+      if (elBtnSkillRam) {
+        elBtnSkillRam.addEventListener('click', () => executeKnightGeneralRam());
+      }
+
+      if (elBtnMortefosBolt) {
+        elBtnMortefosBolt.addEventListener('click', () => {
+          if (gameOver || initialPickSide) return;
+          const piece = selectedCell && selectedCell.r !== undefined ? board[selectedCell.r][selectedCell.c] : null;
+          if (!isMortefos(piece) || piece.color !== turn) {
+            setStatus('Selecciona a Mortefos en el tablero para usar Posición defensiva.');
+            return;
+          }
+          actionMode = 'mortefos-bolt';
+          setStatus('⚡ Posición defensiva: toca una pieza enemiga para electrocutarla durante 1 turno.');
+          renderAll();
+        });
+      }
+
+      if (elBtnMortefosRam) {
+        elBtnMortefosRam.addEventListener('click', () => executeKnightGeneralRam());
+      }
+
+      if (elBtnMortefosExplosive) {
+        elBtnMortefosExplosive.addEventListener('click', () => {
+          if (gameOver || initialPickSide) return;
+          const piece = selectedCell && selectedCell.r !== undefined ? board[selectedCell.r][selectedCell.c] : null;
+          if (!isMortefos(piece) || piece.color !== turn) {
+            setStatus('Selecciona a Mortefos en el tablero para lanzar el Explosivo.');
+            return;
+          }
+          actionMode = 'peonizh-explosive';
+          setStatus('💣 Explosivo de Mortefos listo: toca cualquier casilla del tablero para detonarlo.');
+          renderAll();
+        });
+      }
+
+      if (elBtnCancelarAccion) {
+        elBtnCancelarAccion.addEventListener('click', () => {
+          clearTemporaryGuides();
+          setStatus(`Acción cancelada. Turno de ${sideName(turn)}.`);
+          renderAll();
+        });
+      }
+
+      if (elBtnReiniciar) {
+        elBtnReiniciar.addEventListener('click', () => {
+          initGame();
+        });
+      }
+
+      if (document.readyState === 'loading') {
+        window.addEventListener('DOMContentLoaded', initGame);
+      } else {
+        initGame();
+      }
+    })();
+  </script>
+</body>
+</html>

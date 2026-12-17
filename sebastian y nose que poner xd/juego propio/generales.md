@@ -1,0 +1,4 @@
+peonizh:es el general peon puede tirar un laser que afacta a tres casillas, puede tirar un explosivo en cualquier lugar y bloquear cualquier ataque. Consume un turno por habilidades y puede retroceder solo una casilla. Efecto pasivo captura valiosa 
+horllo:el general de los caballos puede tirar un explosivo en cualquier lugar tiene un escudo que dura 3 veces mas que un escudo normal y tiene la habilidad embestida
+mortefos: el general alfil que prefirio usar disparos fuertes podra moverse como un morte y pordra moverse en cualquier direccion tendra la habilidad de embestida, armada lenta, posicion defensiva y puede tirar un explosivo a cualquier casilla
+el vigilante: el general torre podra disparar un laser por tres casillas por diagonales, tendra las habvilidades embestir, su escudo durara el doble y ultimo sacrificio

@@ -1,0 +1,1 @@
+Isometric pixel art of a cozy suburban neighborhood street, row of two-story American houses with front porches, brick and wooden siding facades, lush green trees, colorful flower gardens, wooden picket fence, mailbox, paved sidewalk, bright sunny day, blue sky with fluffy white clouds, 16-bit RPG style, detailed, vibrant colors

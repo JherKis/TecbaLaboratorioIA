@@ -1,0 +1,1543 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LA ÚLTIMA ESPERANZA</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #070b12;
+            color: #e2e8f0;
+            font-family: Inter, system-ui, -apple-system, sans-serif;
+        }
+
+        canvas#game-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        .panel-glass {
+            background: rgba(11, 18, 30, 0.84);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+        }
+
+        .crosshair {
+            position: fixed;
+            left: 50%;
+            top: 50%;
+            width: 22px;
+            height: 22px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        .crosshair::before,
+        .crosshair::after {
+            content: "";
+            position: absolute;
+            background: rgba(255, 255, 255, 0.88);
+            box-shadow: 0 0 6px rgba(34, 211, 238, 0.7);
+        }
+
+        .crosshair::before {
+            left: 10px;
+            top: 0;
+            width: 2px;
+            height: 22px;
+        }
+
+        .crosshair::after {
+            top: 10px;
+            left: 0;
+            width: 22px;
+            height: 2px;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Lienzo principal del juego 3D -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Mira central -->
+    <div id="crosshair" class="crosshair hidden"></div>
+
+    <!-- Notificaciones / Mensajes del sistema (sin alert/confirm) -->
+    <div id="toast-box"
+        class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2"></div>
+
+    <!-- HUD en partida -->
+    <div id="hud" class="hidden fixed inset-0 pointer-events-none z-20 p-3 sm:p-4 flex flex-col justify-between">
+        <!-- Parte superior: Superviviente, Oleada, Boss y Controles -->
+        <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="panel-glass rounded-xl px-3.5 py-2.5 pointer-events-auto">
+                <div class="text-xs uppercase tracking-wider text-cyan-400 font-semibold" id="hud-survivor">
+                    SUPERVIVIENTE: RECLUTA</div>
+                <div class="flex items-center gap-3 mt-1 text-sm font-bold">
+                    <span id="hud-wave" class="text-amber-300">OLEADA 1</span>
+                    <span class="text-slate-500">|</span>
+                    <span id="hud-kills" class="text-emerald-300">BAJAS: 0</span>
+                    <span class="text-slate-500">|</span>
+                    <span id="hud-score" class="text-sky-300">PUNTOS: 0</span>
+                </div>
+                <div id="hud-vehicle" class="text-xs text-lime-300 mt-1">A PIE · PERRO ACTIVO · [E] SUBIR/BAJAR VEHÍCULO
+                </div>
+            </div>
+
+            <!-- Barra de Boss cuando está activo -->
+            <div id="boss-hud" class="hidden panel-glass rounded-xl px-4 py-2.5 w-full sm:w-96 border-rose-500/50">
+                <div class="flex justify-between text-xs font-bold uppercase tracking-wider text-rose-300 mb-1">
+                    <span id="boss-name">BOSS</span>
+                    <span id="boss-hp-text">100%</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-rose-500/30">
+                    <div id="boss-hp-bar"
+                        class="h-full bg-gradient-to-r from-rose-600 to-amber-400 transition-all duration-150"
+                        style="width: 100%"></div>
+                </div>
+            </div>
+
+            <!-- Botones rápidos HUD -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button id="btn-toggle-music"
+                    class="panel-glass hover:bg-slate-800/90 text-xs font-semibold px-3 py-2 rounded-xl transition">♪
+                    Música: ON</button>
+                <button id="btn-toggle-cam"
+                    class="panel-glass hover:bg-slate-800/90 text-xs font-semibold px-3 py-2 rounded-xl transition">[V]
+                    Vista: 1ª/3ª</button>
+                <button id="btn-spawn-boss"
+                    class="panel-glass hover:bg-rose-950/80 text-rose-300 border-rose-500/40 text-xs font-semibold px-3 py-2 rounded-xl transition">Invocar
+                    Boss</button>
+                <button id="btn-open-menu"
+                    class="panel-glass hover:bg-slate-800/90 text-amber-300 border-amber-500/40 text-xs font-semibold px-3 py-2 rounded-xl transition">[ESC]
+                    Menú</button>
+            </div>
+        </div>
+
+        <!-- Parte inferior: Salud, Arma y Barra rápida compacta -->
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div class="panel-glass rounded-xl px-3.5 py-2.5 w-full sm:w-64">
+                <div class="flex justify-between text-xs font-semibold mb-1">
+                    <span class="text-emerald-300">SALUD</span>
+                    <span id="hud-hp">100 / 100</span>
+                </div>
+                <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden">
+                    <div id="hp-bar" class="h-full bg-emerald-400 transition-all duration-150" style="width: 100%">
+                    </div>
+                </div>
+                <div class="text-[11px] text-slate-400 mt-1.5">
+                    WASD Mover · Click Disparar · R Recargar · E Vehículo · Espacio/C Volar Avión
+                </div>
+            </div>
+
+            <!-- Barra de armas compacta en esquina inferior derecha -->
+            <div class="flex flex-col items-end gap-1.5 pointer-events-auto">
+                <div class="panel-glass rounded-lg px-2.5 py-1 text-xs font-semibold text-cyan-200">
+                    <span id="hud-weapon">RIFLE TÁCTICO</span> · <span id="hud-ammo">30 / ∞</span>
+                </div>
+                <div id="weapon-bar" class="flex items-center gap-1"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Menú Principal -->
+    <div id="menu-screen"
+        class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="panel-glass rounded-2xl max-w-xl w-full p-6 shadow-2xl">
+            <div class="text-xs uppercase tracking-widest text-cyan-400 font-bold">OPERACIÓN DEFENSA URBANA</div>
+            <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-white mt-1">LA ÚLTIMA ESPERANZA</h1>
+            <p class="text-sm text-slate-300 mt-2">
+                Explora edificios abiertos, sube a tanques o vuela aviones desde el suelo, lucha junto a tu perro y
+                enfrenta oleadas con jefes.
+            </p>
+
+            <div class="mt-5">
+                <label for="player-name-input"
+                    class="block text-xs uppercase tracking-wider text-slate-400 font-semibold mb-1.5">
+                    Nombre del Superviviente
+                </label>
+                <input id="player-name-input" type="text" maxlength="24" placeholder="Ej. Comandante Vega"
+                    class="w-full rounded-xl bg-slate-900/90 border border-slate-700 focus:border-cyan-400 focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-4 text-xs text-slate-300">
+                <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-2.5">
+                    <div class="font-bold text-cyan-300">Edificios Abiertos</div>
+                    <div>Entra por las puertas y cubre posición.</div>
+                </div>
+                <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-2.5">
+                    <div class="font-bold text-lime-300">Aviones y Tanques [E]</div>
+                    <div>Aviones quietos en tierra hasta volarlos.</div>
+                </div>
+                <div class="bg-slate-900/70 border border-slate-800 rounded-xl p-2.5 col-span-2 sm:col-span-1">
+                    <div class="font-bold text-rose-300">Perro y Bosses</div>
+                    <div>Compañero canino y jefes de asalto.</div>
+                </div>
+            </div>
+
+            <div class="mt-6 flex flex-wrap gap-3">
+                <button id="btn-go-intro"
+                    class="flex-1 min-w-[180px] bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold py-3 px-5 rounded-xl transition cursor-pointer">
+                    ENTRAR A LA MISIÓN
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pantalla de Inicio de Misión (Briefing antes del despliegue) -->
+    <div id="intro-screen"
+        class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+        <div class="panel-glass rounded-2xl max-w-lg w-full p-6 shadow-2xl border-cyan-500/30">
+            <div class="text-xs uppercase tracking-widest text-amber-400 font-bold">PANTALLA DE INICIO · DESPLIEGUE
+            </div>
+            <h2 id="intro-title" class="text-2xl font-black text-white mt-1">Bienvenido, Superviviente</h2>
+            <p class="text-sm text-slate-300 mt-2">
+                Tu perro guardia está listo y los vehículos militares aguardan en pista. Al iniciar sonará la música
+                táctica y podrás moverte libremente.
+            </p>
+            <ul
+                class="mt-4 space-y-1.5 text-xs text-slate-300 bg-slate-900/70 rounded-xl p-3.5 border border-slate-800">
+                <li><strong class="text-cyan-300">Mover / Mirar:</strong> WASD y ratón (clic en el lienzo para bloquear
+                    puntero, o arrastra si no está bloqueado).</li>
+                <li><strong class="text-lime-300">Tanques y Aviones:</strong> Acércate y pulsa <strong
+                        class="text-white">E</strong>. En avión: <strong class="text-white">Espacio</strong> sube,
+                    <strong class="text-white">C</strong> baja.</li>
+                <li><strong class="text-amber-300">Armas y Vista:</strong> Teclas <strong
+                        class="text-white">1-3</strong> o rueda para cambiar arma; <strong class="text-white">V</strong>
+                    alterna 1ª/3ª persona.</li>
+            </ul>
+            <div class="mt-5 flex gap-3">
+                <button id="btn-back-menu"
+                    class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold transition cursor-pointer">
+                    Volver
+                </button>
+                <button id="btn-start-play"
+                    class="flex-1 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black py-2.5 px-5 rounded-xl transition cursor-pointer">
+                    INICIAR JUEGO AHORA
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // ESTADO GLOBAL DEL JUEGO Y AUDIO PROCEDURAL
+        // =========================================================================
+        const state = {
+            screen: 'menu', // 'menu' | 'intro' | 'playing'
+            playerName: 'Comandante Vega',
+            cameraMode: 'first', // 'first' | 'third'
+            hp: 100,
+            maxHp: 100,
+            score: 0,
+            kills: 0,
+            wave: 1,
+            waveRemaining: 8,
+            weaponIndex: 0,
+            lastShotTime: 0,
+            reloading: false,
+            musicEnabled: true,
+            vehicle: null, // null | objeto vehículo { kind: 'tank' | 'plane', mesh, x, y, z, yaw, pitch, vx, vy, vz }
+            yaw: 0,
+            pitch: 0,
+            pointerLocked: false,
+            draggingLook: false,
+            lastPointerX: 0,
+            lastPointerY: 0,
+            keys: {}
+        };
+
+        const weapons = [
+            { id: 'rifle', name: 'Rifle Táctico', magSize: 30, ammo: 30, fireRate: 0.14, damage: 28, reloadTime: 1.1, color: 0x38bdf8 },
+            { id: 'shotgun', name: 'Escopeta Asalto', magSize: 8, ammo: 8, fireRate: 0.55, damage: 22, pellets: 6, reloadTime: 1.3, color: 0xf59e0b },
+            { id: 'heavy', name: 'Cañón Pesado', magSize: 12, ammo: 12, fireRate: 0.35, damage: 65, reloadTime: 1.5, color: 0xf43f5e }
+        ];
+
+        let audioCtx = null;
+        let musicTimer = null;
+
+        function showToast(msg, colorClass = 'text-cyan-200 border-cyan-500/40') {
+            const box = document.getElementById('toast-box');
+            const el = document.createElement('div');
+            el.className = `panel-glass rounded-xl px-4 py-2 text-xs font-bold shadow-lg border ${colorClass}`;
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transition = 'opacity 0.25s ease';
+                setTimeout(() => el.remove(), 260);
+            }, 2100);
+        }
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => { });
+            }
+        }
+
+        function playTone(freq, duration, type = 'triangle', volume = 0.06, slideTo = null) {
+            if (!state.musicEnabled || !audioCtx) return;
+            try {
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                if (slideTo) {
+                    osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), now + duration);
+                }
+                gain.gain.setValueAtTime(volume, now);
+                gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + duration);
+            } catch (_) { }
+        }
+
+        function startMusicLoop() {
+            stopMusicLoop();
+            if (!state.musicEnabled) return;
+            ensureAudio();
+
+            const bassNotes = [110, 110, 146.83, 130.81];
+            let step = 0;
+
+            musicTimer = setInterval(() => {
+                if (!state.musicEnabled || state.screen !== 'playing') return;
+                const note = bassNotes[step % bassNotes.length];
+                playTone(note, 0.28, 'triangle', 0.045);
+                if (step % 2 === 0) {
+                    playTone(note * 2, 0.14, 'sine', 0.02);
+                }
+                step++;
+            }, 420);
+        }
+
+        function stopMusicLoop() {
+            if (musicTimer !== null) {
+                clearInterval(musicTimer);
+                musicTimer = null;
+            }
+        }
+
+        // =========================================================================
+        // ESCENA 3D, CÁMARA, LUCES Y TERRENO CON PASTO
+        // =========================================================================
+        const canvas = document.getElementById('game-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0b1524);
+        scene.fog = new THREE.FogExp2(0x0b1524, 0.0045);
+
+        const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 450);
+        scene.add(camera);
+
+        const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e3a23, 0.85);
+        hemiLight.position.set(0, 60, 0);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xf8fafc, 1.15);
+        dirLight.position.set(45, 75, 35);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        scene.add(dirLight);
+
+        // Suelo principal con textura de pasto y calles/plaza
+        function createGrassTexture() {
+            const c = document.createElement('canvas');
+            c.width = 512;
+            c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#1e3a23';
+            ctx.fillRect(0, 0, 512, 512);
+
+            // Variaciones orgánicas de pasto y tierra
+            for (let i = 0; i < 4200; i++) {
+                const gx = Math.random() * 512;
+                const gy = Math.random() * 512;
+                const shades = ['#25482b', '#2e5934', '#18301c', '#36663c'];
+                ctx.fillStyle = shades[i % shades.length];
+                ctx.fillRect(gx, gy, 2 + Math.random() * 3, 4 + Math.random() * 5);
+            }
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(36, 36);
+            return tex;
+        }
+
+        const grassTexture = createGrassTexture();
+        const groundGeo = new THREE.PlaneGeometry(360, 360);
+        const groundMat = new THREE.MeshStandardMaterial({ map: grassTexture, roughness: 0.94, metalness: 0.05 });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        // Mechones de pasto distribuidos en el terreno (evitando zonas centrales de pista)
+        function populateGrassTufts() {
+            const tuftGroup = new THREE.Group();
+            const bladeMat = new THREE.MeshStandardMaterial({ color: 0x3b7a3e, roughness: 0.85 });
+            const bladeGeo = new THREE.ConeGeometry(0.14, 0.65, 4);
+            bladeGeo.translate(0, 0.32, 0);
+
+            for (let i = 0; i < 420; i++) {
+                const tx = (Math.random() - 0.5) * 260;
+                const tz = (Math.random() - 0.5) * 260;
+                // Evitar tapar exactamente el pasillo de los vehículos en z ~ 22..28, x ~ -32..32
+                if (Math.abs(tx) < 34 && tz > 16 && tz < 34) continue;
+                if (collidesWall(tx, tz, 1.2)) continue;
+
+                const tuft = new THREE.Group();
+                for (let b = 0; b < 3; b++) {
+                    const blade = new THREE.Mesh(bladeGeo, bladeMat);
+                    blade.position.set((Math.random() - 0.5) * 0.28, 0, (Math.random() - 0.5) * 0.28);
+                    blade.rotation.set((Math.random() - 0.5) * 0.35, Math.random() * Math.PI, (Math.random() - 0.5) * 0.35);
+                    tuft.add(blade);
+                }
+                tuft.position.set(tx, 0, tz);
+                tuftGroup.add(tuft);
+            }
+            scene.add(tuftGroup);
+        }
+
+        // Colecciones de entidades
+        const wallBoxes = []; // { minX, maxX, minZ, maxZ } para colisiones sólidas (permitiendo puertas abiertas)
+        const vehicles = [];  // Tanques y aviones
+        const enemies = [];   // Zombis y Bosses
+        const projectiles = [];
+        const effects = [];
+
+        // Jugador (posición y modelo de 3ª persona + arma en esquina inferior derecha en 1ª persona)
+        const player = {
+            x: 0,
+            y: 0,
+            z: 18,
+            radius: 0.75,
+            speed: 11.5
+        };
+
+        const playerBodyGroup = new THREE.Group();
+        const torsoMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(0.9, 1.3, 0.5),
+            new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.6 })
+        );
+        torsoMesh.position.y = 1.25;
+        torsoMesh.castShadow = true;
+        playerBodyGroup.add(torsoMesh);
+
+        const headMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(0.55, 0.55, 0.55),
+            new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.6 })
+        );
+        headMesh.position.y = 2.2;
+        headMesh.castShadow = true;
+        playerBodyGroup.add(headMesh);
+
+        const thirdPersonGun = new THREE.Mesh(
+            new THREE.BoxGeometry(0.18, 0.22, 0.9),
+            new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.5, roughness: 0.3 })
+        );
+        thirdPersonGun.position.set(0.62, 1.35, -0.35);
+        playerBodyGroup.add(thirdPersonGun);
+        scene.add(playerBodyGroup);
+
+        // Arma en primera persona: pequeña y en la esquina inferior derecha
+        const viewGunGroup = new THREE.Group();
+        const gunReceiver = new THREE.Mesh(
+            new THREE.BoxGeometry(0.08, 0.09, 0.36),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3 })
+        );
+        const gunBarrel = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.018, 0.018, 0.22, 10),
+            new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.2 })
+        );
+        gunBarrel.rotation.x = Math.PI / 2;
+        gunBarrel.position.z = -0.24;
+        const gunAccent = new THREE.Mesh(
+            new THREE.BoxGeometry(0.086, 0.025, 0.14),
+            new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.45 })
+        );
+        gunAccent.position.set(0, 0.055, -0.04);
+        viewGunGroup.add(gunReceiver, gunBarrel, gunAccent);
+        // Esquina inferior derecha compacta
+        viewGunGroup.position.set(0.34, -0.27, -0.52);
+        viewGunGroup.scale.setScalar(0.72);
+        camera.add(viewGunGroup);
+
+        function refreshWeaponVisuals() {
+            const w = weapons[state.weaponIndex];
+            gunAccent.material.color.setHex(w.color);
+            gunAccent.material.emissive.setHex(w.color);
+            thirdPersonGun.material.color.setHex(w.color);
+            document.getElementById('hud-weapon').textContent = w.name.toUpperCase();
+            document.getElementById('hud-ammo').textContent = state.reloading ? 'RECARGANDO...' : `${w.ammo} / ${w.magSize}`;
+            renderWeaponBar();
+        }
+
+        function renderWeaponBar() {
+            const bar = document.getElementById('weapon-bar');
+            bar.innerHTML = '';
+            weapons.forEach((w, idx) => {
+                const active = idx === state.weaponIndex;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `px-2 py-1 rounded text-[11px] font-bold transition cursor-pointer ${active
+                        ? 'bg-cyan-400 text-slate-950 shadow'
+                        : 'bg-slate-900/85 text-slate-300 border border-slate-700 hover:border-cyan-400/60'
+                    }`;
+                btn.textContent = `${idx + 1}. ${w.name.split(' ')[0]}`;
+                btn.addEventListener('click', () => {
+                    selectWeapon(idx);
+                });
+                bar.appendChild(btn);
+            });
+        }
+
+        function selectWeapon(idx) {
+            if (idx < 0 || idx >= weapons.length || idx === state.weaponIndex) return;
+            state.weaponIndex = idx;
+            state.reloading = false;
+            refreshWeaponVisuals();
+            playTone(420, 0.08, 'triangle', 0.04);
+        }
+
+        // Perro compañero 3D que sigue y ataca enemigos cercanos
+        const dogGroup = new THREE.Group();
+        const dogBody = new THREE.Mesh(
+            new THREE.BoxGeometry(0.55, 0.45, 1.05),
+            new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.75 })
+        );
+        dogBody.position.y = 0.55;
+        dogBody.castShadow = true;
+        const dogHead = new THREE.Mesh(
+            new THREE.BoxGeometry(0.42, 0.4, 0.48),
+            new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.7 })
+        );
+        dogHead.position.set(0, 0.85, -0.62);
+        dogHead.castShadow = true;
+        const dogTail = new THREE.Mesh(
+            new THREE.BoxGeometry(0.12, 0.12, 0.45),
+            new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.8 })
+        );
+        dogTail.position.set(0, 0.75, 0.65);
+        dogTail.rotation.x = 0.5;
+        dogGroup.add(dogBody, dogHead, dogTail);
+        scene.add(dogGroup);
+
+        const dogState = {
+            x: 2.5,
+            z: 18,
+            yaw: 0,
+            attackCooldown: 0
+        };
+
+        // =========================================================================
+        // CONSTRUCCIÓN DE EDIFICIOS Y CASAS ENTERABLES (CON PUERTAS ABIERTAS)
+        // =========================================================================
+        function addWallSegment(cx, cz, width, depth, height, mat) {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), mat);
+            mesh.position.set(cx, height / 2, cz);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            scene.add(mesh);
+
+            wallBoxes.push({
+                minX: cx - width / 2,
+                maxX: cx + width / 2,
+                minZ: cz - depth / 2,
+                maxZ: cz + depth / 2
+            });
+        }
+
+        // Crea un edificio o casa con interior recorrible y puerta abierta amplia
+        function createEnterableBuilding(opts) {
+            const {
+                x,
+                z,
+                width = 14,
+                depth = 14,
+                height = 6.5,
+                doorSide = 'south', // 'north' | 'south' | 'east' | 'west'
+                doorWidth = 3.6,
+                wallColor = 0x334155,
+                trimColor = 0x475569,
+                hasRoof = true
+            } = opts;
+
+            const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.8, metalness: 0.15 });
+            const trimMat = new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.7, metalness: 0.2 });
+            const floorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+            const thick = 0.65;
+
+            // Piso interior
+            const floor = new THREE.Mesh(new THREE.PlaneGeometry(width - thick, depth - thick), floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.set(x, 0.04, z);
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            // Techo con abertura o elevado para visibilidad clara
+            if (hasRoof) {
+                const roof = new THREE.Mesh(new THREE.BoxGeometry(width + 0.4, 0.45, depth + 0.4), trimMat);
+                roof.position.set(x, height + 0.2, z);
+                roof.castShadow = true;
+                scene.add(roof);
+            }
+
+            // Función auxiliar para construir pared con hueco de puerta si aplica
+            function buildSide(side) {
+                const hasDoor = doorSide === side;
+                if (side === 'north' || side === 'south') {
+                    const wz = side === 'north' ? z - depth / 2 : z + depth / 2;
+                    if (!hasDoor) {
+                        addWallSegment(x, wz, width, thick, height, wallMat);
+                    } else {
+                        const sideLen = Math.max(1.5, (width - doorWidth) / 2);
+                        addWallSegment(x - doorWidth / 2 - sideLen / 2, wz, sideLen, thick, height, wallMat);
+                        addWallSegment(x + doorWidth / 2 + sideLen / 2, wz, sideLen, thick, height, wallMat);
+                        // Dintel superior sobre la puerta abierta
+                        const lintelH = Math.max(1.2, height - 3.6);
+                        const lintel = new THREE.Mesh(new THREE.BoxGeometry(doorWidth, lintelH, thick), trimMat);
+                        lintel.position.set(x, 3.6 + lintelH / 2, wz);
+                        lintel.castShadow = true;
+                        scene.add(lintel);
+                    }
+                } else {
+                    const wx = side === 'west' ? x - width / 2 : x + width / 2;
+                    if (!hasDoor) {
+                        addWallSegment(wx, z, thick, depth, height, wallMat);
+                    } else {
+                        const sideLen = Math.max(1.5, (depth - doorWidth) / 2);
+                        addWallSegment(wx, z - doorWidth / 2 - sideLen / 2, thick, sideLen, height, wallMat);
+                        addWallSegment(wx, z + doorWidth / 2 + sideLen / 2, thick, sideLen, height, wallMat);
+                        const lintelH = Math.max(1.2, height - 3.6);
+                        const lintel = new THREE.Mesh(new THREE.BoxGeometry(thick, lintelH, doorWidth), trimMat);
+                        lintel.position.set(wx, 3.6 + lintelH / 2, z);
+                        lintel.castShadow = true;
+                        scene.add(lintel);
+                    }
+                }
+            }
+
+            buildSide('north');
+            buildSide('south');
+            buildSide('east');
+            buildSide('west');
+
+            // Baliza luminosa verde en la entrada para ubicar puertas fácilmente
+            const marker = new THREE.Mesh(
+                new THREE.BoxGeometry(0.4, 0.4, 0.4),
+                new THREE.MeshBasicMaterial({ color: 0x34d399 })
+            );
+            if (doorSide === 'south') marker.position.set(x, 3.2, z + depth / 2 + 0.45);
+            else if (doorSide === 'north') marker.position.set(x, 3.2, z - depth / 2 - 0.45);
+            else if (doorSide === 'east') marker.position.set(x + width / 2 + 0.45, 3.2, z);
+            else marker.position.set(x - width / 2 - 0.45, 3.2, z);
+            scene.add(marker);
+        }
+
+        function populateCityBuildings() {
+            const buildings = [
+                // Cerca del punto de aparición para entrar de inmediato
+                { x: -16, z: 6, width: 13, depth: 12, height: 6.2, doorSide: 'east', wallColor: 0x3b4d63 },
+                { x: 16, z: 6, width: 13, depth: 12, height: 6.2, doorSide: 'west', wallColor: 0x475569 },
+                { x: -18, z: -18, width: 16, depth: 15, height: 8.5, doorSide: 'south', wallColor: 0x2b3b4e },
+                { x: 18, z: -18, width: 16, depth: 15, height: 8.5, doorSide: 'south', wallColor: 0x334155 },
+                // Bloque urbano adicional
+                { x: -46, z: 12, width: 15, depth: 14, height: 7.5, doorSide: 'east', wallColor: 0x3b4252 },
+                { x: -46, z: -22, width: 16, depth: 16, height: 9.0, doorSide: 'east', wallColor: 0x2e3440 },
+                { x: 46, z: 12, width: 15, depth: 14, height: 7.5, doorSide: 'west', wallColor: 0x3b4252 },
+                { x: 46, z: -22, width: 16, depth: 16, height: 9.0, doorSide: 'west', wallColor: 0x2e3440 },
+                { x: 0, z: -48, width: 18, depth: 14, height: 8.0, doorSide: 'south', wallColor: 0x36495e },
+                { x: -24, z: -52, width: 14, depth: 14, height: 6.8, doorSide: 'south', wallColor: 0x435366 },
+                { x: 24, z: -52, width: 14, depth: 14, height: 6.8, doorSide: 'south', wallColor: 0x435366 }
+            ];
+            buildings.forEach(createEnterableBuilding);
+        }
+
+        // =========================================================================
+        // TANQUES Y AVIONES (EN EL SUELO; AVIONES QUIETOS HASTA PILOTARLOS)
+        // =========================================================================
+        function createTankMesh() {
+            const g = new THREE.Group();
+            const hullMat = new THREE.MeshStandardMaterial({ color: 0x4d6b3c, roughness: 0.65, metalness: 0.35 });
+            const darkMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.8, metalness: 0.4 });
+
+            const hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.25, 5.6), hullMat);
+            hull.position.y = 0.95;
+            hull.castShadow = true;
+            g.add(hull);
+
+            // Orugas en el suelo
+            [-1.55, 1.55].forEach((tx) => {
+                const tread = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.75, 5.8), darkMat);
+                tread.position.set(tx, 0.42, 0);
+                tread.castShadow = true;
+                g.add(tread);
+            });
+
+            const turret = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.85, 2.7), hullMat);
+            turret.position.set(0, 1.95, -0.2);
+            turret.castShadow = true;
+            g.add(turret);
+
+            const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 3.4, 12), darkMat);
+            barrel.rotation.x = Math.PI / 2;
+            barrel.position.set(0, 1.95, -3.1);
+            barrel.castShadow = true;
+            g.add(barrel);
+
+            return g;
+        }
+
+        function createPlaneMesh() {
+            const g = new THREE.Group();
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.45, metalness: 0.55 });
+            const wingMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5, metalness: 0.5 });
+            const canopyMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.8 });
+
+            // Fuselaje asentado sobre tren de aterrizaje en y = 0
+            const fuselage = new THREE.Mesh(new THREE.ConeGeometry(0.95, 6.6, 12), bodyMat);
+            fuselage.rotation.x = -Math.PI / 2;
+            fuselage.position.y = 1.25;
+            fuselage.castShadow = true;
+            g.add(fuselage);
+
+            const wings = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.16, 2.1), wingMat);
+            wings.position.set(0, 1.25, 0.4);
+            wings.castShadow = true;
+            g.add(wings);
+
+            const tail = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.14, 1.1), wingMat);
+            tail.position.set(0, 1.35, 2.7);
+            g.add(tail);
+
+            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.3, 1.2), wingMat);
+            fin.position.set(0, 1.95, 2.65);
+            g.add(fin);
+
+            const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.5, 1.7), canopyMat);
+            canopy.position.set(0, 1.82, -0.5);
+            g.add(canopy);
+
+            // Tren de aterrizaje tocando y = 0
+            const gearMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+            [[-1.3, -1.3], [1.3, -1.3], [0, 2.1]].forEach(([gx, gz]) => {
+                const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.26, 12), gearMat);
+                wheel.rotation.z = Math.PI / 2;
+                wheel.position.set(gx, 0.32, gz);
+                g.add(wheel);
+            });
+
+            return g;
+        }
+
+        function spawnInitialVehicles() {
+            const specs = [
+                { kind: 'tank', name: 'M1 Abrams', x: -7, z: 24, yaw: 0.25 },
+                { kind: 'tank', name: 'Leopard 2', x: 28, z: 22, yaw: -0.4 },
+                { kind: 'plane', name: 'F-22 Raptor', x: 8, z: 28, yaw: 0 },
+                { kind: 'plane', name: 'F-35 Lightning', x: -28, z: 28, yaw: 0.35 }
+            ];
+
+            specs.forEach((s) => {
+                const mesh = s.kind === 'tank' ? createTankMesh() : createPlaneMesh();
+                // Siempre en el suelo (y = 0) y completamente quietos al inicio
+                mesh.position.set(s.x, 0, s.z);
+                mesh.rotation.set(0, s.yaw, 0);
+                scene.add(mesh);
+
+                vehicles.push({
+                    kind: s.kind,
+                    name: s.name,
+                    mesh,
+                    x: s.x,
+                    y: 0,
+                    z: s.z,
+                    yaw: s.yaw,
+                    pitch: 0,
+                    speed: 0,
+                    fireCd: 0
+                });
+            });
+        }
+
+        // =========================================================================
+        // ZOMBIS Y BOSSES
+        // =========================================================================
+        function spawnEnemy(isBoss = false) {
+            const angle = Math.random() * Math.PI * 2;
+            const dist = 42 + Math.random() * 55;
+            const x = Math.max(-145, Math.min(145, player.x + Math.cos(angle) * dist));
+            const z = Math.max(-145, Math.min(145, player.z + Math.sin(angle) * dist));
+
+            const group = new THREE.Group();
+            const scale = isBoss ? 2.8 : 1.0;
+            const bodyColor = isBoss ? 0x991b1b : 0x4d7c0f;
+            const headColor = isBoss ? 0xf97316 : 0x84cc16;
+
+            const body = new THREE.Mesh(
+                new THREE.BoxGeometry(0.95 * scale, 1.45 * scale, 0.55 * scale),
+                new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.7 })
+            );
+            body.position.y = 1.25 * scale;
+            body.castShadow = true;
+
+            const head = new THREE.Mesh(
+                new THREE.BoxGeometry(0.6 * scale, 0.6 * scale, 0.6 * scale),
+                new THREE.MeshStandardMaterial({ color: headColor, roughness: 0.6 })
+            );
+            head.position.y = 2.35 * scale;
+            head.castShadow = true;
+
+            group.add(body, head);
+            group.position.set(x, 0, z);
+            scene.add(group);
+
+            const bossNames = ['COLOSO MUTANTE', 'DEVASTADOR BLINDADO', 'SEÑOR DEL ASALTO'];
+            const bossName = bossNames[(state.wave + enemies.length) % bossNames.length];
+            const maxHp = isBoss ? 520 + state.wave * 110 : 55 + state.wave * 12;
+
+            const enemy = {
+                isBoss,
+                name: isBoss ? bossName : 'Infectado',
+                mesh: group,
+                x,
+                z,
+                radius: isBoss ? 2.1 : 0.75,
+                hp: maxHp,
+                maxHp,
+                speed: isBoss ? 5.2 : 4.6 + Math.min(3.5, state.wave * 0.25),
+                attackCd: 0.8
+            };
+
+            enemies.push(enemy);
+            if (isBoss) {
+                showToast(`¡BOSS EN CAMPO: ${bossName}!`, 'text-rose-200 border-rose-500');
+            }
+        }
+
+        function spawnWaveEnemies() {
+            const count = Math.min(18, 6 + state.wave * 2);
+            state.waveRemaining = count;
+            for (let i = 0; i < count; i++) {
+                spawnEnemy(false);
+            }
+            if (state.wave % 2 === 0 || state.wave === 1) {
+                spawnEnemy(true);
+            }
+        }
+
+        // =========================================================================
+        // COLISIONES CON EDIFICIOS Y VEHÍCULOS
+        // =========================================================================
+        function collidesWall(x, z, radius) {
+            for (let i = 0; i < wallBoxes.length; i++) {
+                const b = wallBoxes[i];
+                const closestX = Math.max(b.minX, Math.min(x, b.maxX));
+                const closestZ = Math.max(b.minZ, Math.min(z, b.maxZ));
+                const dx = x - closestX;
+                const dz = z - closestZ;
+                if (dx * dx + dz * dz < radius * radius) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function moveWithCollisions(entity, dx, dz, radius, allowFlying = false) {
+            const limit = 165;
+            const nextX = Math.max(-limit, Math.min(limit, entity.x + dx));
+            if (allowFlying || !collidesWall(nextX, entity.z, radius)) {
+                entity.x = nextX;
+            }
+            const nextZ = Math.max(-limit, Math.min(limit, entity.z + dz));
+            if (allowFlying || !collidesWall(entity.x, nextZ, radius)) {
+                entity.z = nextZ;
+            }
+        }
+
+        // =========================================================================
+        // SUBIR / BAJAR DE TANQUES Y AVIONES CON LA TECLA [E]
+        // =========================================================================
+        function toggleVehicleEntry() {
+            if (state.screen !== 'playing') return;
+
+            // Si ya está dentro de un vehículo, bajar
+            if (state.vehicle) {
+                const v = state.vehicle;
+                // Si es avión en el aire, lo aterriza suavemente al suelo al bajar
+                if (v.kind === 'plane' && v.y > 0) {
+                    v.y = 0;
+                    v.pitch = 0;
+                    v.mesh.position.y = 0;
+                    v.mesh.rotation.x = 0;
+                }
+                v.speed = 0;
+                player.x = v.x + Math.cos(v.yaw) * 3.8;
+                player.z = v.z + Math.sin(v.yaw) * 3.8;
+                player.y = 0;
+                state.vehicle = null;
+                document.getElementById('hud-vehicle').textContent = 'A PIE · PERRO ACTIVO · [E] SUBIR/BAJAR VEHÍCULO';
+                showToast('Has bajado del vehículo', 'text-lime-200 border-lime-500/40');
+                playTone(300, 0.12, 'triangle', 0.05);
+                return;
+            }
+
+            // Buscar vehículo cercano
+            let nearest = null;
+            let bestDist = 7.5;
+            for (let i = 0; i < vehicles.length; i++) {
+                const v = vehicles[i];
+                const d = Math.hypot(v.x - player.x, v.z - player.z);
+                if (d < bestDist) {
+                    bestDist = d;
+                    nearest = v;
+                }
+            }
+
+            if (!nearest) {
+                showToast('Acércate a un tanque o avión para pulsar [E]', 'text-amber-200 border-amber-500/40');
+                return;
+            }
+
+            state.vehicle = nearest;
+            state.yaw = nearest.yaw;
+            if (nearest.kind === 'plane') {
+                document.getElementById('hud-vehicle').textContent = `PILOTANDO ${nearest.name.toUpperCase()} · [E] BAJAR · [ESPACIO] SUBIR · [C] BAJAR`;
+                showToast(`¡Piloto a bordo: ${nearest.name}! Despega con ESPACIO`, 'text-sky-200 border-sky-400');
+            } else {
+                document.getElementById('hud-vehicle').textContent = `OPERANDO ${nearest.name.toUpperCase()} · [E] BAJAR · [CLICK] CAÑÓN`;
+                showToast(`¡A bordo del tanque ${nearest.name}!`, 'text-lime-200 border-lime-400');
+            }
+            playTone(520, 0.14, 'triangle', 0.06);
+        }
+
+        // =========================================================================
+        // DISPARO, RECARGA Y PROYECTILES
+        // =========================================================================
+        function spawnProjectile(origin, dir, speed, damage, colorHex, fromEnemy = false) {
+            const mesh = new THREE.Mesh(
+                new THREE.SphereGeometry(fromEnemy ? 0.32 : 0.16, 8, 8),
+                new THREE.MeshBasicMaterial({ color: colorHex })
+            );
+            mesh.position.copy(origin);
+            scene.add(mesh);
+
+            projectiles.push({
+                mesh,
+                vel: dir.clone().normalize().multiplyScalar(speed),
+                damage,
+                fromEnemy,
+                life: 2.2
+            });
+        }
+
+        function triggerReload() {
+            const w = weapons[state.weaponIndex];
+            if (state.reloading || w.ammo === w.magSize) return;
+            state.reloading = true;
+            refreshWeaponVisuals();
+            playTone(260, 0.15, 'sine', 0.04);
+            setTimeout(() => {
+                w.ammo = w.magSize;
+                state.reloading = false;
+                refreshWeaponVisuals();
+                playTone(580, 0.1, 'triangle', 0.04);
+            }, w.reloadTime * 1000);
+        }
+
+        function fireWeapon(nowSec) {
+            if (state.screen !== 'playing') return;
+
+            // Si está en un vehículo, dispara armamento del vehículo
+            if (state.vehicle) {
+                const v = state.vehicle;
+                if (nowSec - v.fireCd < 0.25) return;
+                v.fireCd = nowSec;
+                const forward = new THREE.Vector3(-Math.sin(v.yaw), Math.sin(v.pitch || 0), -Math.cos(v.yaw)).normalize();
+                const origin = new THREE.Vector3(v.x, v.y + (v.kind === 'plane' ? 1.4 : 2.0), v.z).addScaledVector(forward, 3.2);
+                spawnProjectile(origin, forward, 78, v.kind === 'tank' ? 120 : 85, v.kind === 'tank' ? 0xfbbf24 : 0x38bdf8, false);
+                playTone(v.kind === 'tank' ? 110 : 190, 0.16, 'sawtooth', 0.07, 45);
+                return;
+            }
+
+            const w = weapons[state.weaponIndex];
+            if (state.reloading) return;
+            if (w.ammo <= 0) {
+                triggerReload();
+                return;
+            }
+            if (nowSec - state.lastShotTime < w.fireRate) return;
+            state.lastShotTime = nowSec;
+            w.ammo--;
+            refreshWeaponVisuals();
+
+            // Retroceso visual del arma en esquina inferior derecha
+            viewGunGroup.position.z = -0.44;
+            viewGunGroup.rotation.x = 0.12;
+
+            const forward = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(state.pitch, state.yaw, 0, 'YXZ')).normalize();
+            const eyePos = new THREE.Vector3(player.x, player.y + 1.75, player.z);
+            const pellets = w.pellets || 1;
+
+            for (let i = 0; i < pellets; i++) {
+                const spread = pellets > 1 ? 0.07 : 0.012;
+                const dir = forward.clone().add(new THREE.Vector3(
+                    (Math.random() - 0.5) * spread,
+                    (Math.random() - 0.5) * spread,
+                    (Math.random() - 0.5) * spread
+                )).normalize();
+                const origin = eyePos.clone().addScaledVector(dir, 0.9);
+                spawnProjectile(origin, dir, 85, w.damage, w.color, false);
+            }
+
+            playTone(w.id === 'heavy' ? 140 : 280, 0.09, 'square', 0.04, 70);
+
+            if (w.ammo === 0) {
+                triggerReload();
+            }
+        }
+
+        // =========================================================================
+        // ACTUALIZACIÓN DE FÍSICA, PERRO, VEHÍCULOS, ENEMIGOS Y CÁMARA
+        // =========================================================================
+        function damagePlayer(amount) {
+            if (state.screen !== 'playing') return;
+            // Los vehículos dan protección parcial
+            const reduced = state.vehicle ? Math.ceil(amount * 0.35) : amount;
+            state.hp = Math.max(0, state.hp - reduced);
+            document.getElementById('hud-hp').textContent = `${state.hp} / ${state.maxHp}`;
+            document.getElementById('hp-bar').style.width = `${(state.hp / state.maxHp) * 100}%`;
+            playTone(130, 0.15, 'sawtooth', 0.06, 65);
+
+            if (state.hp <= 0) {
+                showToast('¡Has caído! Reiniciando misión...', 'text-rose-200 border-rose-500');
+                resetMission();
+            }
+        }
+
+        function updatePlayerAndVehicles(dt, nowSec) {
+            const moveForward = (state.keys['KeyW'] || state.keys['ArrowUp'] ? 1 : 0) - (state.keys['KeyS'] || state.keys['ArrowDown'] ? 1 : 0);
+            const moveRight = (state.keys['KeyD'] || state.keys['ArrowRight'] ? 1 : 0) - (state.keys['KeyA'] || state.keys['ArrowLeft'] ? 1 : 0);
+
+            if (state.vehicle) {
+                const v = state.vehicle;
+                if (v.kind === 'tank') {
+                    v.yaw -= moveRight * 1.8 * dt;
+                    const targetSpeed = moveForward * 18;
+                    v.speed += (targetSpeed - v.speed) * Math.min(1, dt * 6);
+                    const dx = -Math.sin(v.yaw) * v.speed * dt;
+                    const dz = -Math.cos(v.yaw) * v.speed * dt;
+                    moveWithCollisions(v, dx, dz, 2.8, false);
+                    v.y = 0;
+                    v.pitch = 0;
+                    v.mesh.position.set(v.x, 0, v.z);
+                    v.mesh.rotation.set(0, v.yaw, 0);
+                } else if (v.kind === 'plane') {
+                    // Aviones quedan en el suelo si no estás pilotando; al pilotar puedes volar en 3D
+                    v.yaw -= moveRight * 2.0 * dt;
+                    const thrust = moveForward > 0 ? 34 : (moveForward < 0 ? 10 : 18);
+                    v.speed += (thrust - v.speed) * Math.min(1, dt * 4);
+
+                    const climb = (state.keys['Space'] ? 1 : 0) - ((state.keys['KeyC'] || state.keys['ShiftLeft']) ? 1 : 0);
+                    v.pitch += (climb * 0.45 - v.pitch) * Math.min(1, dt * 5);
+
+                    const dx = -Math.sin(v.yaw) * v.speed * dt;
+                    const dz = -Math.cos(v.yaw) * v.speed * dt;
+                    moveWithCollisions(v, dx, dz, 3.2, true);
+
+                    v.y = Math.max(0, Math.min(68, v.y + climb * 14 * dt));
+                    v.mesh.position.set(v.x, v.y, v.z);
+                    v.mesh.rotation.order = 'YXZ';
+                    v.mesh.rotation.y = v.yaw;
+                    v.mesh.rotation.x = v.pitch;
+                    v.mesh.rotation.z = -moveRight * 0.35;
+                }
+
+                player.x = v.x;
+                player.y = v.y;
+                player.z = v.z;
+                playerBodyGroup.visible = false;
+                viewGunGroup.visible = false;
+            } else {
+                // Movimiento a pie
+                const forwardX = -Math.sin(state.yaw);
+                const forwardZ = -Math.cos(state.yaw);
+                const rightX = Math.cos(state.yaw);
+                const rightZ = -Math.sin(state.yaw);
+
+                let dirX = forwardX * moveForward + rightX * moveRight;
+                let dirZ = forwardZ * moveForward + rightZ * moveRight;
+                const len = Math.hypot(dirX, dirZ);
+                if (len > 0) {
+                    dirX /= len;
+                    dirZ /= len;
+                }
+
+                moveWithCollisions(player, dirX * player.speed * dt, dirZ * player.speed * dt, player.radius, false);
+                player.y = 0;
+
+                // Modelo de 3ª persona visible solo en modo tercera persona
+                playerBodyGroup.visible = (state.cameraMode === 'third');
+                playerBodyGroup.position.set(player.x, 0, player.z);
+                playerBodyGroup.rotation.y = state.yaw;
+
+                // Arma en primera persona en la esquina inferior derecha
+                viewGunGroup.visible = (state.cameraMode === 'first');
+                viewGunGroup.position.z += (-0.52 - viewGunGroup.position.z) * Math.min(1, dt * 14);
+                viewGunGroup.rotation.x += (0 - viewGunGroup.rotation.x) * Math.min(1, dt * 14);
+            }
+
+            // Mantener aviones no tripulados firmemente en el suelo (y = 0) y quietos
+            for (let i = 0; i < vehicles.length; i++) {
+                const v = vehicles[i];
+                if (v !== state.vehicle && v.kind === 'plane') {
+                    v.y = 0;
+                    v.pitch = 0;
+                    v.speed = 0;
+                    v.mesh.position.y = 0;
+                    v.mesh.rotation.set(0, v.yaw, 0);
+                }
+            }
+
+            // Actualizar perro compañero (sigue al jugador y muerde zombis cercanos)
+            dogState.attackCooldown = Math.max(0, dogState.attackCooldown - dt);
+            let targetEnemy = null;
+            let nearestEnemyDist = 18;
+            for (let i = 0; i < enemies.length; i++) {
+                const e = enemies[i];
+                const d = Math.hypot(e.x - player.x, e.z - player.z);
+                if (d < nearestEnemyDist) {
+                    nearestEnemyDist = d;
+                    targetEnemy = e;
+                }
+            }
+
+            const goalX = targetEnemy ? targetEnemy.x : player.x + Math.cos(state.yaw + 1.1) * 2.6;
+            const goalZ = targetEnemy ? targetEnemy.z : player.z + Math.sin(state.yaw + 1.1) * 2.6;
+            const toGoalX = goalX - dogState.x;
+            const toGoalZ = goalZ - dogState.z;
+            const distGoal = Math.hypot(toGoalX, toGoalZ);
+
+            if (distGoal > 1.2) {
+                const dogSpeed = targetEnemy ? 13.5 : 11.0;
+                const step = Math.min(distGoal, dogSpeed * dt);
+                const nx = (toGoalX / distGoal) * step;
+                const nz = (toGoalZ / distGoal) * step;
+                moveWithCollisions(dogState, nx, nz, 0.5, false);
+                dogState.yaw = Math.atan2(-toGoalX, -toGoalZ);
+            }
+
+            if (targetEnemy && distGoal < 2.2 && dogState.attackCooldown <= 0) {
+                dogState.attackCooldown = 0.65;
+                targetEnemy.hp -= 24;
+                playTone(340, 0.08, 'triangle', 0.04);
+            }
+
+            dogGroup.position.set(dogState.x, 0, dogState.z);
+            dogGroup.rotation.y = dogState.yaw;
+            dogTail.rotation.z = Math.sin(nowSec * 14) * 0.45;
+        }
+
+        function updateEnemiesAndProjectiles(dt, nowSec) {
+            let activeBoss = null;
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const e = enemies[i];
+                if (e.hp <= 0) {
+                    scene.remove(e.mesh);
+                    enemies.splice(i, 1);
+                    state.kills++;
+                    state.score += e.isBoss ? 500 : 100;
+                    state.waveRemaining = Math.max(0, state.waveRemaining - 1);
+                    document.getElementById('hud-kills').textContent = `BAJAS: ${state.kills}`;
+                    document.getElementById('hud-score').textContent = `PUNTOS: ${state.score}`;
+                    playTone(e.isBoss ? 660 : 480, 0.18, 'triangle', 0.06, 920);
+                    continue;
+                }
+
+                if (e.isBoss && !activeBoss) {
+                    activeBoss = e;
+                }
+
+                const dx = player.x - e.x;
+                const dz = player.z - e.z;
+                const dist = Math.max(0.001, Math.hypot(dx, dz));
+                const yaw = Math.atan2(-dx, -dz);
+                e.mesh.rotation.y = yaw;
+
+                if (dist > e.radius + 0.9) {
+                    const step = Math.min(dist - e.radius, e.speed * dt);
+                    moveWithCollisions(e, (dx / dist) * step, (dz / dist) * step, e.radius, false);
+                }
+
+                e.mesh.position.set(e.x, 0, e.z);
+                e.attackCd -= dt;
+
+                // Ataque cuerpo a cuerpo o proyectil del Boss
+                if (dist < e.radius + 1.5 && e.attackCd <= 0) {
+                    e.attackCd = e.isBoss ? 1.1 : 1.0;
+                    damagePlayer(e.isBoss ? 18 : 9);
+                } else if (e.isBoss && dist < 48 && e.attackCd <= 0) {
+                    e.attackCd = 2.4;
+                    const origin = new THREE.Vector3(e.x, 3.2, e.z);
+                    const target = new THREE.Vector3(player.x, player.y + 1.4, player.z);
+                    const dir = target.sub(origin).normalize();
+                    spawnProjectile(origin, dir, 26, 14, 0xf43f5e, true);
+                }
+            }
+
+            // Actualizar HUD de Boss
+            const bossHud = document.getElementById('boss-hud');
+            if (activeBoss) {
+                bossHud.classList.remove('hidden');
+                const pct = Math.max(0, Math.round((activeBoss.hp / activeBoss.maxHp) * 100));
+                document.getElementById('boss-name').textContent = `BOSS: ${activeBoss.name}`;
+                document.getElementById('boss-hp-text').textContent = `${pct}%`;
+                document.getElementById('boss-hp-bar').style.width = `${pct}%`;
+            } else {
+                bossHud.classList.add('hidden');
+            }
+
+            // Siguiente oleada si no quedan enemigos
+            if (enemies.length === 0 && state.screen === 'playing') {
+                state.wave++;
+                document.getElementById('hud-wave').textContent = `OLEADA ${state.wave}`;
+                showToast(`¡Oleada ${state.wave} iniciada!`, 'text-amber-200 border-amber-400');
+                spawnWaveEnemies();
+            }
+
+            // Proyectiles
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const p = projectiles[i];
+                p.life -= dt;
+                p.mesh.position.addScaledVector(p.vel, dt);
+
+                let hit = p.life <= 0 || p.mesh.position.y <= 0 || collidesWall(p.mesh.position.x, p.mesh.position.z, 0.25);
+
+                if (!hit && !p.fromEnemy) {
+                    for (let j = enemies.length - 1; j >= 0; j--) {
+                        const e = enemies[j];
+                        const d = Math.hypot(p.mesh.position.x - e.x, p.mesh.position.z - e.z);
+                        const hTop = e.isBoss ? 7.2 : 2.8;
+                        if (d <= e.radius + 0.35 && p.mesh.position.y >= 0 && p.mesh.position.y <= hTop) {
+                            e.hp -= p.damage;
+                            hit = true;
+                            break;
+                        }
+                    }
+                } else if (!hit && p.fromEnemy) {
+                    const d = Math.hypot(p.mesh.position.x - player.x, p.mesh.position.z - player.z);
+                    if (d < 1.2 && Math.abs(p.mesh.position.y - (player.y + 1.3)) < 1.5) {
+                        damagePlayer(p.damage);
+                        hit = true;
+                    }
+                }
+
+                if (hit) {
+                    scene.remove(p.mesh);
+                    projectiles.splice(i, 1);
+                }
+            }
+        }
+
+        function updateCamera() {
+            if (state.screen !== 'playing') {
+                camera.position.set(0, 12, 34);
+                camera.lookAt(0, 2, 0);
+                return;
+            }
+
+            camera.rotation.order = 'YXZ';
+            if (state.cameraMode === 'first') {
+                const eyeY = state.vehicle ? (state.vehicle.y + (state.vehicle.kind === 'plane' ? 2.2 : 2.6)) : (player.y + 1.75);
+                camera.position.set(player.x, eyeY, player.z);
+                camera.rotation.y = state.yaw;
+                camera.rotation.x = state.pitch;
+                camera.rotation.z = 0;
+            } else {
+                // Tercera persona estable sin atravesar el suelo
+                const dist = state.vehicle ? 11.5 : 5.6;
+                const heightOffset = state.vehicle ? 3.8 : 2.4;
+                const backX = Math.sin(state.yaw) * Math.cos(state.pitch) * dist;
+                const backZ = Math.cos(state.yaw) * Math.cos(state.pitch) * dist;
+                const backY = -Math.sin(state.pitch) * dist + heightOffset;
+
+                camera.position.set(
+                    player.x + backX,
+                    Math.max(1.2, player.y + backY),
+                    player.z + backZ
+                );
+                camera.lookAt(player.x, player.y + (state.vehicle ? 1.8 : 1.55), player.z);
+            }
+        }
+
+        // =========================================================================
+        // FLUJO DE PANTALLAS Y CONTROLES
+        // =========================================================================
+        function setScreen(nextScreen) {
+            state.screen = nextScreen;
+            document.getElementById('menu-screen').classList.toggle('hidden', nextScreen !== 'menu');
+            document.getElementById('intro-screen').classList.toggle('hidden', nextScreen !== 'intro');
+            document.getElementById('hud').classList.toggle('hidden', nextScreen !== 'playing');
+            document.getElementById('crosshair').classList.toggle('hidden', nextScreen !== 'playing');
+
+            if (nextScreen === 'playing') {
+                startMusicLoop();
+                try {
+                    if (canvas.requestPointerLock) {
+                        canvas.requestPointerLock();
+                    }
+                } catch (_) { }
+            } else {
+                stopMusicLoop();
+                try {
+                    if (document.exitPointerLock && document.pointerLockElement) {
+                        document.exitPointerLock();
+                    }
+                } catch (_) { }
+            }
+        }
+
+        function resetMission() {
+            state.hp = state.maxHp;
+            state.score = 0;
+            state.kills = 0;
+            state.wave = 1;
+            state.vehicle = null;
+            player.x = 0;
+            player.y = 0;
+            player.z = 18;
+            dogState.x = 2.5;
+            dogState.z = 18;
+
+            weapons.forEach((w) => {
+                w.ammo = w.magSize;
+            });
+            state.weaponIndex = 0;
+            state.reloading = false;
+
+            // Limpiar enemigos y proyectiles
+            while (enemies.length > 0) {
+                scene.remove(enemies.pop().mesh);
+            }
+            while (projectiles.length > 0) {
+                scene.remove(projectiles.pop().mesh);
+            }
+
+            document.getElementById('hud-hp').textContent = `${state.hp} / ${state.maxHp}`;
+            document.getElementById('hp-bar').style.width = '100%';
+            document.getElementById('hud-wave').textContent = 'OLEADA 1';
+            document.getElementById('hud-kills').textContent = 'BAJAS: 0';
+            document.getElementById('hud-score').textContent = 'PUNTOS: 0';
+            document.getElementById('hud-vehicle').textContent = 'A PIE · PERRO ACTIVO · [E] SUBIR/BAJAR VEHÍCULO';
+
+            refreshWeaponVisuals();
+            spawnWaveEnemies();
+        }
+
+        // Eventos UI
+        const nameInput = document.getElementById('player-name-input');
+        nameInput.value = state.playerName;
+        nameInput.addEventListener('input', () => {
+            state.playerName = nameInput.value.trim() || 'Superviviente';
+            document.getElementById('hud-survivor').textContent = `SUPERVIVIENTE: ${state.playerName.toUpperCase()}`;
+        });
+
+        document.getElementById('btn-go-intro').addEventListener('click', () => {
+            state.playerName = nameInput.value.trim() || 'Superviviente';
+            document.getElementById('hud-survivor').textContent = `SUPERVIVIENTE: ${state.playerName.toUpperCase()}`;
+            document.getElementById('intro-title').textContent = `Listo para el despliegue, ${state.playerName}`;
+            ensureAudio();
+            setScreen('intro');
+        });
+
+        document.getElementById('btn-back-menu').addEventListener('click', () => {
+            setScreen('menu');
+        });
+
+        document.getElementById('btn-start-play').addEventListener('click', () => {
+            ensureAudio();
+            resetMission();
+            setScreen('playing');
+            showToast(`¡${state.playerName}, misión iniciada!`, 'text-emerald-200 border-emerald-400');
+        });
+
+        document.getElementById('btn-toggle-music').addEventListener('click', () => {
+            state.musicEnabled = !state.musicEnabled;
+            document.getElementById('btn-toggle-music').textContent = state.musicEnabled ? '♪ Música: ON' : '♪ Música: OFF';
+            if (state.musicEnabled && state.screen === 'playing') {
+                startMusicLoop();
+            } else {
+                stopMusicLoop();
+            }
+        });
+
+        document.getElementById('btn-toggle-cam').addEventListener('click', () => {
+            state.cameraMode = state.cameraMode === 'first' ? 'third' : 'first';
+            refreshWeaponVisuals();
+            showToast(state.cameraMode === 'first' ? 'Vista en 1ª Persona' : 'Vista en 3ª Persona', 'text-cyan-200 border-cyan-400');
+        });
+
+        document.getElementById('btn-spawn-boss').addEventListener('click', () => {
+            if (state.screen === 'playing') {
+                spawnEnemy(true);
+            }
+        });
+
+        document.getElementById('btn-open-menu').addEventListener('click', () => {
+            setScreen('menu');
+        });
+
+        // Teclado
+        window.addEventListener('keydown', (e) => {
+            state.keys[e.code] = true;
+
+            if (e.code === 'Escape' && state.screen === 'playing') {
+                setScreen('menu');
+            } else if (e.code === 'KeyE' && state.screen === 'playing') {
+                toggleVehicleEntry();
+            } else if (e.code === 'KeyR' && state.screen === 'playing') {
+                triggerReload();
+            } else if (e.code === 'KeyV' && state.screen === 'playing') {
+                state.cameraMode = state.cameraMode === 'first' ? 'third' : 'first';
+                refreshWeaponVisuals();
+            } else if (e.code === 'Digit1') {
+                selectWeapon(0);
+            } else if (e.code === 'Digit2') {
+                selectWeapon(1);
+            } else if (e.code === 'Digit3') {
+                selectWeapon(2);
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            state.keys[e.code] = false;
+        });
+
+        // Rueda del ratón para cambiar arma
+        window.addEventListener('wheel', (e) => {
+            if (state.screen !== 'playing' || state.vehicle) return;
+            const next = (state.weaponIndex + (e.deltaY > 0 ? 1 : weapons.length - 1)) % weapons.length;
+            selectWeapon(next);
+        }, { passive: true });
+
+        // Ratón para mirar y disparar (con soporte pointer lock y arrastre de respaldo)
+        document.addEventListener('pointerlockchange', () => {
+            state.pointerLocked = (document.pointerLockElement === canvas);
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (state.screen !== 'playing') return;
+            ensureAudio();
+            if (!state.pointerLocked && canvas.requestPointerLock) {
+                try { canvas.requestPointerLock(); } catch (_) { }
+            }
+            state.draggingLook = true;
+            state.lastPointerX = e.clientX;
+            state.lastPointerY = e.clientY;
+            if (e.button === 0) {
+                fireWeapon(performance.now() * 0.001);
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            state.draggingLook = false;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (state.screen !== 'playing') return;
+            const sens = 0.0024;
+            if (state.pointerLocked) {
+                state.yaw -= (e.movementX || 0) * sens;
+                state.pitch = Math.max(-1.35, Math.min(1.35, state.pitch - (e.movementY || 0) * sens));
+            } else if (state.draggingLook) {
+                const dx = e.clientX - state.lastPointerX;
+                const dy = e.clientY - state.lastPointerY;
+                state.lastPointerX = e.clientX;
+                state.lastPointerY = e.clientY;
+                state.yaw -= dx * sens * 1.4;
+                state.pitch = Math.max(-1.35, Math.min(1.35, state.pitch - dy * sens * 1.4));
+            }
+        });
+
+        // Disparo continuo manteniendo clic izquierdo
+        let mouseDownLeft = false;
+        canvas.addEventListener('mousedown', (e) => { if (e.button === 0) mouseDownLeft = true; });
+        window.addEventListener('mouseup', (e) => { if (e.button === 0) mouseDownLeft = false; });
+
+        // Redimensionar ventana de forma fluida
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // =========================================================================
+        // INICIALIZACIÓN Y BUCLE PRINCIPAL
+        // =========================================================================
+        populateCityBuildings();
+        populateGrassTufts();
+        spawnInitialVehicles();
+        refreshWeaponVisuals();
+
+        let lastTime = performance.now();
+        function animate() {
+            requestAnimationFrame(animate);
+            const now = performance.now();
+            const dt = Math.min(0.05, (now - lastTime) * 0.001);
+            lastTime = now;
+            const nowSec = now * 0.001;
+
+            if (state.screen === 'playing') {
+                if (mouseDownLeft) {
+                    fireWeapon(nowSec);
+                }
+                updatePlayerAndVehicles(dt, nowSec);
+                updateEnemiesAndProjectiles(dt, nowSec);
+            }
+
+            updateCamera();
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            animate();
+        };
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,478 @@
+<!-- ... existing code ... -->
+<!-- Especificaciones de escala planetaria (Tamaño de la Tierra) -->
+<div id="scale-info-box">
+    <div class="font-bold text-cyan-300 tracking-wide">🌍 ESCALA DEL MUNDO (TAMAÑO TIERRA)</div>
+    <div>• Diámetro: <b>12.742 km</b> | Radio: <b>6.371 km</b></div>
+    <div>• Circunferencia ecuatorial: <b>40.075 km</b></div>
+    <div>• Superficie: <b>510 millones de km²</b></div>
+    <div>• Extremo a extremo (centro): <b>12.742 km</b></div>
+</div>
+
+<!-- HUD Superior -->
+<!-- ... existing code ... -->
+<div class="text-[10px] text-slate-400 mt-1">[1/2/3] Armas · [R] Recargar · [H] Curar · [F] Linterna</div>
+</div>
+<!-- ... existing code ... -->
+<p class="text-slate-300 text-sm mt-2 leading-relaxed">
+    Explora un mundo apocalíptico invadido por la naturaleza con escala de <b>Tierra completa</b> (<b>12.742 km</b> de
+    diámetro).
+    Entra a estructuras abiertas, conduce vehículos sin atravesar muros ni techos, estaciona el <b>F-22 Raptor</b> o el
+    <b>4×4 Táctico</b> y sobrevive a la horda zombi.
+</p>
+
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5 text-xs">
+    <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl p-3.5">
+        <div class="font-bold text-sky-300 mb-1.5">🚶 MOVIMIENTO Y SUPERVIVENCIA</div>
+        <ul class="space-y-1 text-slate-300">
+            <li><b>W A S D / Flechas:</b> Caminar / Correr con Shift</li>
+            <li><b>Ratón:</b> Mirar 360° y apuntar</li>
+            <li><b>Clic Izquierdo:</b> Disparar arma equipada</li>
+            <li><b>1 / 2 / 3 / 4:</b> Rifle M4, Escopeta, Pistola, Francotirador</li>
+            <li><b>R / H / F:</b> Recargar · Curar · Linterna</li>
+        </ul>
+    </div>
+
+    <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl p-3.5">
+        <div class="font-bold text-amber-300 mb-1.5">✈️ F-22, 4×4 Y ESTRUCTURAS ENTRABLES</div>
+        <ul class="space-y-1 text-slate-300">
+            <li><b>E:</b> Subir/bajar del F-22 o del 4×4 Táctico</li>
+            <li><b>Estructuras:</b> Puertas abiertas para entrar a pie</li>
+            <li><b>Colisión 3D:</b> Ni el avión ni el auto atraviesan muros/techos</li>
+            <li><b>Azoteas y Suelo:</b> Estaciona el F-22 en techos planos o pista</li>
+            <li><b>Apocalipsis Zombi:</b> Horda más numerosa y agresiva</li>
+        </ul>
+    </div>
+</div>
+
+<div
+    class="mt-4 bg-cyan-950/35 border border-cyan-500/30 rounded-xl p-3 text-xs text-cyan-200 flex flex-wrap justify-between gap-2">
+    <span><b>Diámetro:</b> 12.742 km</span>
+    <span><b>Radio:</b> 6.371 km</span>
+    <span><b>Circunferencia:</b> 40.075 km</span>
+    <span><b>Superficie:</b> 510M km²</span>
+</div>
+
+<div class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
+    <!-- ... existing code ... -->
+    // =========================================================================
+    // 1. ESPECIFICACIONES PLANETARIAS (TAMAÑO DE LA TIERRA) & ESCALA DEL MUNDO
+    // =========================================================================
+    const PLANETARY_SPECS = {
+    diameterKm: 12742,
+    radiusKm: 6371,
+    circumferenceKm: 40075,
+    surfaceAreaMillionKm2: 510,
+    coreToAntipodeKm: 12742,
+    worldHalfExtent: 240, // Mapa jugable de 480m x 480m
+    worldSize: 480
+    };
+
+    // =========================================================================
+    // 2. REFERENCIAS DEL DOM Y ESTADO GLOBAL DEL JUEGO
+    // =========================================================================
+    <!-- ... existing code ... -->
+    inJet: false,
+    inCar: false,
+    activeWeaponIndex: 0,
+    weapons: [
+    { name: 'RIFLE TÁCTICO M4', damage: 30, fireRate: 0.11, magSize: 30, mag: 30, reserve: 180, reloadTime: 1.25,
+    pellets: 1, spread: 0.016 },
+    { name: 'ESCOPETA DE COMBATE', damage: 24, fireRate: 0.62, magSize: 8, mag: 8, reserve: 64, reloadTime: 1.5,
+    pellets: 8, spread: 0.085 },
+    { name: 'PISTOLA 9MM', damage: 26, fireRate: 0.2, magSize: 15, mag: 15, reserve: 105, reloadTime: 0.9, pellets: 1,
+    spread: 0.01 },
+    { name: 'RIFLE FRANCOTIRADOR .50', damage: 115, fireRate: 0.85, magSize: 6, mag: 6, reserve: 36, reloadTime: 1.85,
+    pellets: 1, spread: 0.002 }
+    ]
+    };
+
+    const jet = {
+    mesh: null,
+    pos: new THREE.Vector3(0, 0, 118),
+    vel: new THREE.Vector3(0, 0, 0),
+    yaw: Math.PI,
+    pitch: 0,
+    roll: 0,
+    speed: 0,
+    maxSpeed: 72,
+    halfExtents: new THREE.Vector3(3.4, 1.15, 5.2), // Caja envolvente 3D para colisiones reales
+    onGround: true,
+    parkedOnRoof: false,
+    supportHeight: 0,
+    detectedRoofHeight: null,
+    hp: 350,
+    maxHp: 350
+    };
+
+    const car = {
+    mesh: null,
+    pos: new THREE.Vector3(14, 0.85, 134),
+    vel: new THREE.Vector3(0, 0, 0),
+    yaw: Math.PI * 0.85,
+    speed: 0,
+    maxSpeed: 28,
+    halfExtents: new THREE.Vector3(1.35, 0.85, 2.55), // Caja envolvente 3D sólida del vehículo 4x4
+    onGround: true,
+    hp: 250,
+    maxHp: 250
+    };
+
+    const keys = {};
+    <!-- ... existing code ... -->
+    // =========================================================================
+    // 5. CONSTRUCCIÓN DEL MUNDO ABIERTO 3D (480m x 480m) Y COLISIONES SÓLIDAS
+    // =========================================================================
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x2d3f28, roughness: 0.94, metalness: 0.04 });
+    const mossGroundMat = new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.95, metalness: 0.03 });
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.88, metalness: 0.1 });
+    const runwayMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8, metalness: 0.15 });
+    const helipadMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.65, metalness: 0.25 });
+    const helipadRingMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5, metalness: 0.2 });
+
+    const buildingMats = [
+    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.82, metalness: 0.2 }),
+    new THREE.MeshStandardMaterial({ color: 0x3f4e46, roughness: 0.86, metalness: 0.18 }),
+    new THREE.MeshStandardMaterial({ color: 0x52525b, roughness: 0.84, metalness: 0.16 }),
+    new THREE.MeshStandardMaterial({ color: 0x27272a, roughness: 0.88, metalness: 0.25 })
+    ];
+
+    // Suelo base y parches de naturaleza abandonada
+    const groundMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(PLANETARY_SPECS.worldSize + 120, PLANETARY_SPECS.worldSize + 120),
+    groundMat
+    );
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.receiveShadow = true;
+    scene.add(groundMesh);
+
+    for (let i = 0; i < 28; i++) { const patch=new THREE.Mesh( new THREE.CircleGeometry(14 + (i % 5) * 6, 18),
+        mossGroundMat ); patch.rotation.x=-Math.PI / 2; const ang=i * 2.39996; const rad=28 + (i % 7) * 28;
+        patch.position.set(Math.cos(ang) * rad, 0.015, Math.sin(ang) * rad); patch.receiveShadow=true; scene.add(patch);
+        } <!-- ... existing code ... -->
+        return mesh;
+        }
+
+        /**
+        * Construye una estructura hueca con aberturas/puertas reales para entrar a pie,
+        * pero con paredes y techo sólidos para que ni el jugador, ni el auto ni el avión atraviesen.
+        */
+        function addEnterableStructure(cx, baseY, cz, width, height, depth, wallThick = 1.1, matIndex = 1, name =
+        'Edificio Entrable') {
+        const halfW = width / 2;
+        const halfD = depth / 2;
+        const doorGap = 5.4; // Ancho de entrada para el jugador y vehículo compacto
+
+        // Techo completo aterrizable
+        addSolidBox(cx, baseY + height - wallThick, cz, width, wallThick, depth, matIndex, `${name} Techo`, true);
+
+        // Pared trasera (-Z) sólida
+        addSolidBox(cx, baseY, cz - halfD + wallThick / 2, width, height - wallThick, wallThick, matIndex, `${name} Muro
+        Trasero`, false);
+
+        // Pared frontal (+Z) con entrada central
+        const sideFrontW = Math.max(2, (width - doorGap) / 2);
+        addSolidBox(cx - halfW + sideFrontW / 2, baseY, cz + halfD - wallThick / 2, sideFrontW, height - wallThick,
+        wallThick, matIndex, `${name} Frente Izq`, false);
+        addSolidBox(cx + halfW - sideFrontW / 2, baseY, cz + halfD - wallThick / 2, sideFrontW, height - wallThick,
+        wallThick, matIndex, `${name} Frente Der`, false);
+
+        // Pared izquierda (-X) con ventana/abertura lateral
+        const sideLeftD = Math.max(2, (depth - doorGap) / 2);
+        addSolidBox(cx - halfW + wallThick / 2, baseY, cz - halfD + sideLeftD / 2, wallThick, height - wallThick,
+        sideLeftD, matIndex, `${name} Izq Sur`, false);
+        addSolidBox(cx - halfW + wallThick / 2, baseY, cz + halfD - sideLeftD / 2, wallThick, height - wallThick,
+        sideLeftD, matIndex, `${name} Izq Norte`, false);
+
+        // Pared derecha (+X) con abertura lateral
+        addSolidBox(cx + halfW - wallThick / 2, baseY, cz - halfD + sideLeftD / 2, wallThick, height - wallThick,
+        sideLeftD, matIndex, `${name} Der Sur`, false);
+        addSolidBox(cx + halfW - wallThick / 2, baseY, cz + halfD - sideLeftD / 2, wallThick, height - wallThick,
+        sideLeftD, matIndex, `${name} Der Norte`, false);
+
+        // Luz interior tenue de refugio abandonado
+        const interiorLight = new THREE.PointLight(0xfde68a, 0.75, 18);
+        interiorLight.position.set(cx, baseY + height - 2.2, cz);
+        scene.add(interiorLight);
+        }
+
+        // Rascacielos centrales con azoteas amplias para estacionar el F-22
+        <!-- ... existing code ... -->
+        addSolidBox(78, 0, -155, 26, 28, 26, 3, 'Mirador Sur', true);
+        addSolidBox(-78, 0, -155, 26, 22, 26, 1, 'Complejo Sur', true);
+
+        // Estructuras huecas entrables repartidas por la ciudad y zonas abandonadas
+        addEnterableStructure(24, 0, 58, 18, 8.5, 18, 1.1, 1, 'Refugio Aeropuerto');
+        addEnterableStructure(-26, 0, 4, 18, 8.5, 18, 1.1, 2, 'Puesto Médico Central');
+        addEnterableStructure(88, 0, -68, 20, 9.0, 20, 1.1, 3, 'Puesto de Avance Militar');
+        addEnterableStructure(-88, 0, -68, 20, 9.0, 20, 1.1, 1, 'Casa Segura Abandonada');
+
+        // Perímetro del mapa de 480m x 480m para evitar caer fuera del mundo
+        <!-- ... existing code ... -->
+        // Árboles apocalípticos secos y escombros decorativos
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b2f2f, roughness: 0.95 });
+        const foliageMat = new THREE.MeshStandardMaterial({ color: 0x365314, roughness: 0.9 });
+        const vineMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.92 });
+        const rubbleMat = new THREE.MeshStandardMaterial({ color: 0x52525b, roughness: 0.96 });
+
+        function spawnTree(x, z) {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.48, 4.4, 7), trunkMat);
+        trunk.position.set(x, 2.2, z);
+        trunk.castShadow = true;
+        scene.add(trunk);
+
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(2.5, 5.4, 7), foliageMat);
+        crown.position.set(x, 6.0, z);
+        crown.castShadow = true;
+        scene.add(crown);
+
+        const lowerBush = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5, 0), vineMat);
+        lowerBush.position.set(x + 0.6, 1.1, z - 0.5);
+        lowerBush.castShadow = true;
+        scene.add(lowerBush);
+        }
+
+        const treeSpots = [
+        [-24, -75], [26, -82], [-88, 18], [88, 16], [-95, -72], [95, -78],
+        [-28, 72], [28, 78], [-115, 130], [115, 135], [-125, -155], [125, -160],
+        [42, -110], [-42, -115], [185, 110], [-185, 115],
+        [-16, 22], [18, -24], [-68, -18], [68, 12], [-135, 25], [135, -55],
+        [-25, -185], [25, -185], [185, -135], [-185, -135]
+        ];
+        treeSpots.forEach(([x, z]) => spawnTree(x, z));
+
+        // Maleza y escombros de naturaleza reclamando el mundo
+        for (let i = 0; i < 42; i++) { const ang=i * 1.73; const rad=20 + ((i * 37) % 190); const rx=Math.cos(ang) *
+            rad; const rz=Math.sin(ang) * rad; const bush=new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + (i % 3) *
+            0.45, 0), vineMat); bush.position.set(rx, 0.45, rz); bush.castShadow=true; bush.receiveShadow=true;
+            scene.add(bush); if (i % 2===0) { const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(0.75 + (i % 2) *
+            0.4, 0), rubbleMat); rock.position.set(rx + 1.8, 0.38, rz + 1.4); rock.castShadow=true;
+            rock.receiveShadow=true; scene.add(rock); } }
+            //=========================================================================// 6. MODELO 3D DEL CAZA F-22
+            RAPTOR Y VEHÍCULO 4×4 TÁCTICO
+            //=========================================================================<!-- ... existing code ... -->
+            jet.mesh = createF22Mesh();
+            jet.mesh.position.copy(jet.pos);
+            jet.mesh.rotation.y = jet.yaw;
+            scene.add(jet.mesh);
+
+            function create4x4CarMesh() {
+            const root = new THREE.Group();
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.55, metalness: 0.45 });
+            const cabinMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.75 });
+            const wheelMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9, metalness: 0.1 });
+
+            const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.85, 4.7), bodyMat);
+            chassis.position.set(0, 0.55, 0);
+            chassis.castShadow = true;
+            root.add(chassis);
+
+            const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.72, 2.2), cabinMat);
+            cabin.position.set(0, 1.25, 0.2);
+            cabin.castShadow = true;
+            root.add(cabin);
+
+            const wheelOffsets = [
+            [-1.2, 0.42, -1.55],
+            [1.2, 0.42, -1.55],
+            [-1.2, 0.42, 1.55],
+            [1.2, 0.42, 1.55]
+            ];
+            wheelOffsets.forEach(([wx, wy, wz]) => {
+            const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.36, 14), wheelMat);
+            wheel.rotation.z = Math.PI / 2;
+            wheel.position.set(wx, wy, wz);
+            wheel.castShadow = true;
+            root.add(wheel);
+            });
+
+            return root;
+            }
+
+            car.mesh = create4x4CarMesh();
+            car.mesh.position.copy(car.pos);
+            car.mesh.rotation.y = car.yaw;
+            scene.add(car.mesh);
+
+            // =========================================================================
+            // 7. MOTOR DE COLISIONES 3D Y DETECCIÓN DE AZOTEAS (SIN ATRAVESAR)
+            // =========================================================================
+            <!-- ... existing code ... -->
+            // =========================================================================
+            // 8. ZOMBIES, CAJAS DE SUMINISTROS Y PROYECTILES
+            // =========================================================================
+            <!-- ... existing code ... -->
+            function initZombies(count = 42) {
+            while (zombies.length > 0) {
+            const z = zombies.pop();
+            scene.remove(z.mesh);
+            }
+            for (let i = 0; i < count; i++) { const angle=(i / count) * Math.PI * 2 + Math.random() * 0.4; const dist=35
+                + Math.random() * 185; spawnZombie(Math.cos(angle) * dist, Math.sin(angle) * dist); } } <!-- ...
+                existing code ... -->
+                function handleInteract() {
+                if (!gameState.running || gameState.isGameOver) return;
+
+                // Si está dentro del F-22, bajar junto al avión (incluso si está en una azotea)
+                if (player.inJet) {
+                player.inJet = false;
+                jetHud.classList.add('hidden');
+                const exitX = jet.pos.x + Math.cos(jet.yaw) * 4.2;
+                const exitZ = jet.pos.z - Math.sin(jet.yaw) * 4.2;
+                player.pos.set(exitX, jet.pos.y + 1.1, exitZ);
+                resolve3DBoxCollisions(player.pos, new THREE.Vector3(player.radius, player.height * 0.5, player.radius),
+                false);
+                player.pos.y = getSupportSurfaceHeight(player.pos.x, player.pos.z, player.pos.y, player.radius,
+                player.radius) + player.height * 0.5;
+                showToast('Has descendido del F-22 Raptor');
+                return;
+                }
+
+                // Si está dentro del 4x4 Táctico, bajar junto al vehículo
+                if (player.inCar) {
+                player.inCar = false;
+                const exitX = car.pos.x + Math.cos(car.yaw) * 2.4;
+                const exitZ = car.pos.z - Math.sin(car.yaw) * 2.4;
+                player.pos.set(exitX, car.pos.y + 0.9, exitZ);
+                resolve3DBoxCollisions(player.pos, new THREE.Vector3(player.radius, player.height * 0.5, player.radius),
+                false);
+                player.pos.y = getSupportSurfaceHeight(player.pos.x, player.pos.z, player.pos.y, player.radius,
+                player.radius) + player.height * 0.5;
+                showToast('Has bajado del 4×4 Táctico');
+                return;
+                }
+
+                // Subir al F-22 si está cerca
+                const distToJet = player.pos.distanceTo(jet.pos);
+                if (distToJet <= 7.5) { player.inJet=true; jetHud.classList.remove('hidden'); showToast('¡Cabina del
+                    F-22 Raptor activa!'); playTone(160, 0.25, 'sawtooth' , 0.08, 320); return; } // Subir al 4x4
+                    Táctico si está cerca const distToCar=player.pos.distanceTo(car.pos); if (distToCar <=5.2) {
+                    player.inCar=true; showToast('¡4×4 Táctico listo! Conduce sin chocar muros'); playTone(130,
+                    0.2, 'triangle' , 0.08, 220); return; } <!-- ... existing code ... -->
+                    // =========================================================================
+                    // 10. ACTUALIZACIÓN FÍSICA DEL CAZA F-22 Y VEHÍCULO 4×4 (COLISIONES 3D)
+                    // =========================================================================
+                    <!-- ... existing code ... -->
+                    function updateCar(dt) {
+                    const throttle = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1
+                    : 0);
+                    const steer = (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) - (keys['KeyD'] || keys['ArrowRight'] ? 1
+                    : 0);
+
+                    if (throttle > 0) {
+                    car.speed = Math.min(car.maxSpeed, car.speed + 24 * dt);
+                    } else if (throttle < 0) { car.speed=Math.max(-12, car.speed - 28 * dt); } else { const drag=12 *
+                        dt; if (Math.abs(car.speed) <=drag) car.speed=0; else car.speed -=Math.sign(car.speed) * drag; }
+                        if (Math.abs(car.speed)> 0.25) {
+                        const dirSign = car.speed >= 0 ? 1 : -1;
+                        car.yaw += steer * 2.15 * dirSign * dt;
+                        }
+
+                        const forwardX = -Math.sin(car.yaw);
+                        const forwardZ = -Math.cos(car.yaw);
+                        car.vel.x = forwardX * car.speed;
+                        car.vel.z = forwardZ * car.speed;
+                        car.vel.y -= 20 * dt;
+
+                        const subSteps = 3;
+                        const subDt = dt / subSteps;
+
+                        for (let s = 0; s < subSteps; s++) { car.pos.x +=car.vel.x * subDt; car.pos.y +=car.vel.y *
+                            subDt; car.pos.z +=car.vel.z * subDt; const col=resolve3DBoxCollisions(car.pos,
+                            car.halfExtents, false); if (col.hitSide) { car.speed *=0.35; } const
+                            supportTop=getSupportSurfaceHeight( car.pos.x, car.pos.z, car.pos.y - car.halfExtents.y,
+                            car.halfExtents.x * 0.75, car.halfExtents.z * 0.75, false ); const minCenterY=supportTop +
+                            car.halfExtents.y; if (car.pos.y <=minCenterY) { car.pos.y=minCenterY; car.vel.y=0;
+                            car.onGround=true; } else { car.onGround=false; } } car.mesh.position.copy(car.pos);
+                            car.mesh.rotation.order='YXZ' ; car.mesh.rotation.y=car.yaw; // Atropello de zombies con el
+                            4x4 sin atravesar edificios for (let i=zombies.length - 1; i>= 0; i--) {
+                            const z = zombies[i];
+                            if (Math.abs(car.speed) > 5.5 && z.pos.distanceTo(car.pos) < 2.8) { scene.remove(z.mesh);
+                                zombies.splice(i, 1); gameState.kills +=1; playTone(140, 0.14, 'sawtooth' , 0.09, 50); }
+                                } if (player.inCar) { player.pos.copy(car.pos); const camOffset=new THREE.Vector3(0,
+                                2.7, 7.2); camOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), car.yaw);
+                                camera.position.copy(car.pos).add(camOffset); camera.rotation.order='YXZ' ;
+                                camera.rotation.y=car.yaw; camera.rotation.x=-0.14; camera.rotation.z=0; } }
+                                //=========================================================================// 11.
+                                ACTUALIZACIÓN DEL JUGADOR A PIE, ZOMBIES Y PROYECTILES
+                                //=========================================================================<!-- ...
+                                existing code ... -->
+                                // Evaluar contexto de interacción cercano
+                                let promptText = '';
+                                if (player.pos.distanceTo(jet.pos) <= 7.5) {
+                                    promptText='Presiona [E] para subir al F-22 Raptor' ; } else if
+                                    (player.pos.distanceTo(car.pos) <=5.2) {
+                                    promptText='Presiona [E] para subir al 4×4 Táctico' ; } else { for (const crate of
+                                    lootCrates) { if (!crate.collected && player.pos.distanceTo(crate.mesh.position)
+                                    <=4.2) { promptText='Presiona [E] para recoger suministros' ; break; } } } <!-- ...
+                                    existing code ... -->
+                                    // Posición y dirección del jugador
+                                    const px = cx + player.pos.x * scale;
+                                    const py = cy + player.pos.z * scale;
+                                    const heading = player.inJet ? jet.yaw : (player.inCar ? car.yaw : player.yaw);
+                                    <!-- ... existing code ... -->
+                                    jet.pos.set(0, 1.15, 118);
+                                    jet.vel.set(0, 0, 0);
+                                    jet.yaw = Math.PI;
+                                    jet.pitch = 0;
+                                    jet.roll = 0;
+                                    jet.speed = 0;
+                                    jet.onGround = true;
+                                    jet.parkedOnRoof = false;
+                                    jet.mesh.position.copy(jet.pos);
+                                    jet.mesh.rotation.set(0, jet.yaw, 0);
+
+                                    car.pos.set(14, 0.85, 134);
+                                    car.vel.set(0, 0, 0);
+                                    car.yaw = Math.PI * 0.85;
+                                    car.speed = 0;
+                                    car.onGround = true;
+                                    car.mesh.position.copy(car.pos);
+                                    car.mesh.rotation.set(0, car.yaw, 0);
+
+                                    gameState.kills = 0;
+                                    gameState.supplies = 1;
+                                    gameState.isGameOver = false;
+                                    gameState.isReloading = false;
+                                    gameState.reloadTimer = 0;
+                                    gameState.fireCooldown = 0;
+
+                                    jetHud.classList.add('hidden');
+                                    initZombies(42);
+                                    initLootCrates();
+                                    updateHudTexts();
+                                    }
+                                    <!-- ... existing code ... -->
+                                    window.addEventListener('mousemove', (e) => {
+                                    if (!gameState.running || !gameState.pointerLocked || player.inJet || player.inCar)
+                                    return;
+                                    const sens = 0.0022;
+                                    <!-- ... existing code ... -->
+                                    } else if (e.code === 'Digit3') {
+                                    player.activeWeaponIndex = 2;
+                                    gameState.isReloading = false;
+                                    updateHudTexts();
+                                    } else if (e.code === 'Digit4') {
+                                    player.activeWeaponIndex = 3;
+                                    gameState.isReloading = false;
+                                    updateHudTexts();
+                                    }
+                                    });
+                                    <!-- ... existing code ... -->
+                                    updateAircraft(dt);
+                                    updateCar(dt);
+                                    if (!player.inJet && !player.inCar) {
+                                    updatePlayerOnFoot(dt);
+                                    }
+                                    updateZombies(dt);
+                                    <!-- ... existing code ... -->
+                                    // Inicialización del mundo
+                                    initZombies(42);
+                                    initLootCrates();
+                                    updateHudTexts();
+                                    drawMinimap();
+                                    requestAnimationFrame(animate);
+                                    })();
+                                    </script>
+                                    </body>
+
+                                    </html>

@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vida Juntos | Simulador de vida</title>
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+<style>
+  :root{--ink:#26332e;--cream:#f7f4e9;--green:#47745d;--mint:#dcebdc;--gold:#f3c969}
+  *{box-sizing:border-box} body{margin:0;background:#e9eee6;color:var(--ink);font-family:Inter,system-ui,Arial,sans-serif}
+  #shell{max-width:1200px;margin:18px auto;padding:0 14px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+  h1{font-size:clamp(22px,4vw,34px);margin:0;color:#315642;letter-spacing:-1px}
+  header p{margin:3px 0 0;color:#62736a;font-size:13px}
+  .topcoin{background:#fff;border:1px solid #d9e2d6;border-radius:16px;padding:10px 16px;font-weight:800;box-shadow:0 4px 14px #304b3310}
+  #game-wrap{position:relative;border:5px solid #fff;border-radius:20px;overflow:hidden;box-shadow:0 12px 35px #26332e20;background:#9bc88a}
+  #game{width:100%;display:block}
+  #hud{position:absolute;left:12px;right:12px;top:12px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+  .pill{background:#fffF;border:1px solid #ffffffaa;border-radius:12px;padding:7px 10px;font-size:12px;font-weight:750;box-shadow:0 3px 10px #26332e18}
+  #hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:#24352ee8;color:white;padding:9px 14px;border-radius:12px;font-size:12px;text-align:center;max-width:90%;pointer-events:none}
+  #below{display:grid;grid-template-columns:1.2fr 1fr;gap:12px;margin-top:12px}
+  .panel{background:#fff;border:1px solid #dce4d8;border-radius:16px;padding:14px;box-shadow:0 4px 14px #304b3309}
+  .panel h2{font-size:15px;margin:0 0 10px;color:#315642}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .stat{font-size:11px;color:#64736a}.track{height:7px;background:#edf1eb;border-radius:20px;margin-top:5px;overflow:hidden}.fill{height:100%;background:#77a77e;border-radius:20px;width:80%}
+  .actions{display:flex;gap:7px;flex-wrap:wrap}
+  button,select{border:0;border-radius:10px;padding:9px 12px;background:#e7f0e6;color:#315642;font-weight:700;cursor:pointer}
+  button:hover{background:#d4e6d3}button.primary{background:#47745d;color:white}button:disabled{opacity:.45;cursor:not-allowed}
+  #log{font-size:12px;line-height:1.55;color:#52635a;min-height:38px}
+  #dialog{display:none;position:absolute;inset:0;background:#1c2a2477;align-items:center;justify-content:center;padding:18px}
+  #dialog .card{width:min(380px,100%);background:#fff;border-radius:18px;padding:20px;box-shadow:0 15px 50px #0004}
+  #dialog h2{margin:0 0 8px;color:#315642}#dialog p{font-size:13px;line-height:1.5;color:#5d6d63}
+  .row{display:flex;gap:8px;align-items:center;margin:10px 0;flex-wrap:wrap}.row label{font-size:12px;font-weight:700;min-width:80px}
+  .row select{flex:1;min-width:100px}
+  footer{text-align:center;color:#78877d;font-size:11px;padding:12px}
+  @media(max-width:700px){#below{grid-template-columns:1fr}.pill{font-size:10px;padding:6px 8px}#hint{font-size:10px}}
+</style>
+</head>
+<body>
+<div id="shell">
+  <header>
+    <div><h1>🌿 Vida Juntos</h1><p>Una nueva ciudad, una nueva vida. Explora, crea y construye.</p></div>
+    <div class="topcoin">🪙 <span id="coins">35</span> monedas</div>
+  </header>
+  <div id="game-wrap">
+    <div id="game"></div>
+    <div id="hud">
+      <div class="pill">❤️ Vidas: <span id="lives">3</span></div>
+      <div class="pill">😊 Ánimo: <span id="mood">Feliz</span></div>
+      <div class="pill">🍎 Hambre: <span id="hunger">20</span>%</div>
+      <div class="pill">🏠 Lugar: <span id="place">Campo</span></div>
+    </div>
+    <div id="hint">Muévete con WASD o flechas · SHIFT para correr · E para interactuar · ESPACIO para saltar</div>
+    <div id="dialog"><div class="card"><h2 id="dialog-title">Vida Juntos</h2><p id="dialog-text"></p><div id="dialog-extra"></div><div class="actions"><button class="primary" id="dialog-action">Aceptar</button><button id="dialog-close">Cerrar</button></div></div></div>
+  </div>
+  <div id="below">
+    <section class="panel">
+      <h2>Estado de tu personaje</h2>
+      <div class="stats">
+        <div class="stat">😊 Felicidad <b id="happy-n">80%</b><div class="track"><div class="fill" id="happy-bar"></div></div></div>
+        <div class="stat">😠 Enojo <b id="angry-n">10%</b><div class="track"><div class="fill" id="angry-bar"></div></div></div>
+        <div class="stat">😢 Tristeza <b id="sad-n">10%</b><div class="track"><div class="fill" id="sad-bar"></div></div></div>
+      </div>
+      <div style="height:12px"></div>
+      <div class="actions">
+        <button id="character-btn">👤 Personalizar</button>
+        <button id="inventory-btn">🎒 Inventario</button>
+        <button id="build-btn" class="primary">🔨 Construir casa (10 madera)</button>
+        <button id="eat-btn">🍎 Comer (5 monedas)</button>
+        <button id="work-btn">💼 Trabajar</button>
+      </div>
+    </section>
+    <section class="panel">
+      <h2>🎒 Mochila y novedades</h2>
+      <div id="log">Has llegado a la ciudad. Acércate a los personajes y objetos para descubrir qué puedes hacer.</div>
+      <div style="height:8px"></div>
+      <div class="actions">
+        <button id="collect-btn">🌱 Recolectar cerca</button>
+        <button id="repair-btn">🧰 Reparar cerca</button>
+        <button id="shop-btn">🛒 Comercio</button>
+      </div>
+    </section>
+  </div>
+  <footer>Prototipo jugable de Vida Juntos · Phaser 3 · Controles: WASD / flechas, SHIFT, ESPACIO y E.</footer>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const state = {coins:35,wood:0,food:1,lives:3,hunger:20,happy:80,angry:10,sad:10,place:'Campo',name:'Alex',skin:'#f1c7a5',shirt:'#47745d',hair:'#49352c',built:false};
+  const locations = [
+    {name:'Campo',color:0x8fbe79,things:['Árbol','Flores','Vecino']},
+    {name:'Playa',color:0xe8d18c,things:['Conchas','Vendedor','Palmera']},
+    {name:'Casas',color:0xc6b99a,things:['Vecina','Buzón','Casa']},
+    {name:'Biblioteca',color:0xb8c7b2,things:['Bibliotecaria','Estantería','Libro']},
+    {name:'Escuela',color:0xd7c48f,things:['Profesor','Estudiante','Pizarra']},
+    {name:'Casa abandonada',color:0x9b9a91,things:['Mueble roto','Caja','Herramientas']},
+    {name:'Fábrica',color:0x929d9b,things:['Encargado','Máquina','Metal']},
+    {name:'Teatro',color:0x9d8290,things:['Artista','Escenario','Butaca']},
+    {name:'Zoológico',color:0x9fbd83,things:['Cuidador','Mono','Tigre']},
+    {name:'Supermercado',color:0xd5c58d,things:['Cajera','Carrito','Alimentos']},
+    {name:'Oficinas',color:0xaab9c8,things:['Jefe','Escritorio','Computadora']},
+    {name:'Hotel',color:0xc7b8a2,things:['Recepcionista','Habitación','Maleta']},
+    {name:'Cafetería',color:0xb78d72,things:['Barista','Mesa','Café']}
+  ];
+  let gameScene, player, cursors, keys, npcs=[], objects=[], near=null, jumpUntil=0, lastHunger=0;
+  const config = {type:Phaser.AUTO,parent:'game',width:960,height:540,backgroundColor:'#8fbe79',physics:{default:'arcade',arcade:{debug:false}},scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},scene:{preload,create,update}};
+  new Phaser.Game(config);
+
+  function preload(){}
+  function create(){
+    gameScene=this;
+    this.add.rectangle(480,270,960,540,0xffffff,0.08);
+    drawWorld(this);
+    player=this.add.container(480,300);
+    const shadow=this.add.ellipse(0,18,34,12,0x31452d,.25);
+    const body=this.add.ellipse(0,2,27,35,Phaser.Display.Color.HexStringToColor(state.shirt).color);
+    const head=this.add.circle(0,-23,13,Phaser.Display.Color.HexStringToColor(state.skin).color);
+    const hair=this.add.arc(0,-27,13,185,355,false,Phaser.Display.Color.HexStringToColor(state.hair).color);
+    const eyes=this.add.ellipse(-4,-23,2,3,0x26332e); const eye2=this.add.ellipse(4,-23,2,3,0x26332e);
+    player.add([shadow,body,head,hair,eyes,eye2]); player.setDepth(10); player.bodyRect=body;
+    this.physics.world.setBounds(25,75,910,430);
+    this.physics.add.existing(player); player.body.setCollideWorldBounds(true); player.body.setSize(24,38); player.body.setOffset(-12,-20);
+    cursors=this.input.keyboard.createCursorKeys();
+    keys=this.input.keyboard.addKeys('W,A,S,D,SHIFT,E,SPACE');
+    spawnPeople(this);
+    this.input.keyboard.on('keydown-E',()=>interact());
+    this.input.keyboard.on('keydown-SPACE',()=>{if(Date.now()>jumpUntil){jumpUntil=Date.now()+450; player.y-=16; this.tweens.add({targets:player,y:player.y+16,duration:420,ease:'Sine.easeIn'});}});
+    updateHud();
+  }
+  function drawWorld(s){
+    s.add.rectangle(480,270,960,540,locations[0].color);
+    // Paths, water and scenery
+    s.add.ellipse(160,440,330,115,0x6f9f64,.45);
+    s.add.rectangle(480,270,145,540,0xd9c89c).setAlpha(.85);
+    s.add.rectangle(480,270,10,540,0xf4e7c5).setAlpha(.8);
+    s.add.rectangle(480,270,960,8,0xffffff,.08);
+    for(let i=0;i<13;i++){let x=45+(i*73)%870,y=105+(i*97)%350; if(Math.abs(x-480)>100) tree(s,x,y);}
+    // houses and furniture
+    house(s,735,150,0xc68d65); house(s,820,390,0xb87959);
+    s.add.rectangle(260,420,105,48,0x4c8064).setStrokeStyle(3,0xf5f0d9);
+    s.add.text(260,420,'JARDÍN',{fontSize:'12px',color:'#ffffff',fontStyle:'bold'}).setOrigin(.5);
+    s.add.text(480,90,'PLAZA CENTRAL',{fontSize:'17px',color:'#315642',fontStyle:'bold'}).setOrigin(.5);
+    s.add.text(480,505,'Pueblo de Vida Juntos',{fontSize:'13px',color:'#ffffff',fontStyle:'bold'}).setOrigin(.5);
+  }
+  function tree(s,x,y){s.add.ellipse(x,y+16,24,9,0x395a3c,.22);s.add.rectangle(x,y+3,8,24,0x8b603e);s.add.circle(x,y-12,21,0x477b4b);s.add.circle(x-10,y-17,12,0x5d9254);}
+  function house(s,x,y,c){s.add.rectangle(x,y+20,90,65,0xe8dfc8).setStrokeStyle(2,0x8a765d);s.add.triangle(x,y-28, -55,35,0, -0+0, 55,35,c);s.add.rectangle(x,y+30,20,35,0x86634a);s.add.rectangle(x+27,y+8,20,18,0x9bc5d0).setStrokeStyle(2,0xffffff);}
+  function spawnPeople(s){
+    const people=[{x:390,y:230,name:'Marta',shirt:0xd17f75},{x:565,y:340,name:'Tomás',shirt:0x547c9b},{x:700,y:285,name:'Vendedor',shirt:0xc99b4b}];
+    people.forEach(p=>{let c=s.add.container(p.x,p.y);c.add([s.add.ellipse(0,14,28,9,0x31452d,.2),s.add.ellipse(0,0,22,30,p.shirt),s.add.circle(0,-22,11,0xe9bd98),s.add.arc(0,-26,11,185,355,false,0x49352c)]);c.setDepth(5);c.npcName=p.name;c.kind='npc';npcs.push(c);s.add.text(p.x,p.y-48,p.name,{fontSize:'12px',color:'#ffffff',stroke:'#31452e',strokeThickness:3}).setOrigin(.5);});
+    const spots=[{x:300,y:300,name:'Árbol',kind:'resource'},{x:650,y:430,name:'Caja de materiales',kind:'resource'},{x:800,y:230,name:'Buzón',kind:'repair'}];
+    spots.forEach(o=>{let r=s.add.rectangle(o.x,o.y,38,34,o.kind==='repair'?0x9b7655:0x9b744a).setStrokeStyle(2,0xffffff);r.kind=o.kind;r.objName=o.name;objects.push(r);s.add.text(o.x,o.y-28,o.name,{fontSize:'11px',color:'#ffffff',stroke:'#31452e',strokeThickness:3}).setOrigin(.5);});
+    const dog=s.add.ellipse(155,300,34,22,0xc89c67);dog.kind='pet';dog.objName='Perro';objects.push(dog);s.add.circle(169,292,8,0xc89c67);s.add.text(155,278,'Perro',{fontSize:'11px',color:'#fff',stroke:'#31452e',strokeThickness:3}).setOrigin(.5);
+  }
+  function update(){
+    if(!player||$('dialog').style.display==='flex')return;
+    let dx=0,dy=0; if(cursors.left.isDown||keys.A.isDown)dx--;if(cursors.right.isDown||keys.D.isDown)dx++;if(cursors.up.isDown||keys.W.isDown)dy--;if(cursors.down.isDown||keys.S.isDown)dy++;
+    const running=keys.SHIFT.isDown,speed=running?230:145; if(dx||dy){let len=Math.hypot(dx,dy);player.body.setVelocity(dx/len*speed,dy/len*speed);player.rotation=dx*.025;}else player.body.setVelocity(0,0);
+    const all=[...npcs,...objects];near=null;let best=68;
+    all.forEach(o=>{let d=Phaser.Math.Distance.Between(player.x,player.y,o.x,o.y);if(d<best){best=d;near=o;}});
+    $('hint').textContent=near?`E · Interactuar con ${near.npcName||near.objName||'tu mascota'}  |  WASD mover · SHIFT correr`:'WASD o flechas: moverse · SHIFT: correr · ESPACIO: saltar · E: interactuar';
+    if(Date.now()-lastHunger>25000){lastHunger=Date.now();state.hunger=Math.min(100,state.hunger+3);state.happy=Math.max(0,state.happy-1);updateHud();}
+  }
+  function interact(){
+    if(!near)return;
+    if(near.kind==='npc'){
+      state.happy=Math.min(100,state.happy+8);state.sad=Math.max(0,state.sad-4);
+      openDialog(`Conversando con ${near.npcName}`,`¡Hola! Bienvenido a la ciudad. Puedes explorar, conseguir un trabajo, comprar alimentos y construir tu propio hogar. Hablar con otras personas mejora tu felicidad.`, '¡Qué amable!',()=>{closeDialog();updateHud();});
+    }else if(near.kind==='resource'){collect();}
+    else if(near.kind==='repair'){repair();}
+    else if(near.kind==='pet'){state.happy=Math.min(100,state.happy+10);openDialog('Tu mascota', 'Tu perro mueve la cola cuando juegas con él. ¡Cuidar de tus mascotas mejora tu ánimo!','Acariciar',()=>{closeDialog();updateHud();});}
+  }
+  function openDialog(title,txt,action,fn){$('dialog-title').textContent=title;$('dialog-text').textContent=txt;$('dialog-action').textContent=action;$('dialog').style.display='flex';$('dialog-action').onclick=fn;$('dialog-close').onclick=closeDialog;}
+  function closeDialog(){$('dialog').style.display='none';}
+  function log(t){$('log').textContent=t;}
+  function collect(){state.wood+=3;state.coins+=4;state.happy=Math.min(100,state.happy+2);log('Recolectaste 3 unidades de madera y 4 monedas. ¡Puedes usarlas para construir!');updateHud();}
+  function repair(){state.coins=Math.max(0,state.coins-2);state.happy=Math.min(100,state.happy+3);log('Reparaste el buzón. La ciudad se ve un poco mejor. Coste: 2 monedas.');updateHud();}
+  function updateHud(){
+    $('coins').textContent=state.coins;$('lives').textContent=state.lives;$('hunger').textContent=state.hunger;$('mood').textContent=state.happy>65?'Feliz':state.sad>45?'Triste':state.angry>45?'Enojado':'Tranquilo';
+    [['happy',state.happy],['angry',state.angry],['sad',state.sad]].forEach(([k,v])=>{$(k+'-n').textContent=v+'%';$(k+'-bar').style.width=v+'%';});
+    $('place').textContent=state.place;
+  }
+  function collectNear(){if(near)collect();else{state.wood+=2;state.coins+=2;log('Recolectaste madera y algunas monedas en los alrededores.');updateHud();}}
+  function build(){if(state.built){log('¡Tu primera casa ya está construida! Puedes seguir recolectando para ampliar tu hogar.');return;}if(state.wood<10){openDialog('Materiales insuficientes',`Necesitas 10 de madera. Actualmente tienes ${state.wood}. Explora el campo y recolecta recursos.`, 'Entendido',closeDialog);return;}state.wood-=10;state.built=true;house(gameScene,480,190,0x9b7655);state.happy=Math.min(100,state.happy+15);log('¡Construiste tu primera casa! Tu nuevo hogar está en la plaza.');updateHud();}
+  function shop(){openDialog('🛒 Tienda de la ciudad',`Tienes ${state.coins} monedas. Alimentos: 5 monedas. Madera: 8 monedas. Semillas para jardín: 6 monedas.`, 'Comprar alimento',()=>{if(state.coins>=5){state.coins-=5;state.food++;log('Compraste alimentos.');}else log('No tienes monedas suficientes.');closeDialog();updateHud();});$('dialog-extra').innerHTML='<div class="actions"><button id="buy-wood">🪵 Madera (8)</button><button id="buy-seed">🌱 Semillas (6)</button></div>';setTimeout(()=>{if($('buy-wood'))$('buy-wood').onclick=()=>{if(state.coins>=8){state.coins-=8;state.wood+=3;log('Compraste 3 maderas.');}else log('No tienes monedas suficientes.');closeDialog();updateHud();};if($('buy-seed'))$('buy-seed').onclick=()=>{if(state.coins>=6){state.coins-=6;state.happy=Math.min(100,state.happy+3);log('Compraste semillas para tu jardín.');}else log('No tienes monedas suficientes.');closeDialog();updateHud();};},0);}
+  function eat(){if(state.food>0){state.food--;state.hunger=Math.max(0,state.hunger-30);state.happy=Math.min(100,state.happy+5);log('Comiste algo rico. Tu hambre disminuyó y tu ánimo mejoró.');}else if(state.coins>=5){state.coins-=5;state.hunger=Math.max(0,state.hunger-30);log('Compraste comida y recuperaste energía.');}else{log('No tienes alimentos ni monedas suficientes. Visita el supermercado.');}updateHud();}
+  function work(){state.coins+=18;state.happy=Math.max(0,state.happy-2);state.hunger=Math.min(100,state.hunger+5);log('Terminaste tu jornada de trabajo y ganaste 18 monedas. ¡Ahorra para tu hogar!');updateHud();}
+  function inventory(){openDialog('🎒 Inventario',`🪙 Monedas: ${state.coins} · 🪵 Madera: ${state.wood} · 🍎 Alimentos: ${state.food}. Sigue explorando para encontrar más objetos.`,'Volver',closeDialog);}
+  function customize(){openDialog('👤 Crear y personalizar personaje','Cambia el nombre, el tono de piel y el color de tu ropa.','Guardar cambios',()=>{state.name=$('char-name').value||'Alex';state.skin=$('skin').value;state.shirt=$('shirt').value;player.list[2].setFillStyle(Phaser.Display.Color.HexStringToColor(state.skin).color);player.list[1].setFillStyle(Phaser.Display.Color.HexStringToColor(state.shirt).color);log(`Tu personaje ahora se llama ${state.name}. ¡Nuevo estilo!`);closeDialog();});$('dialog-extra').innerHTML=`<div class="row"><label>Nombre</label><input id="char-name" value="${state.name}" style="flex:1;padding:9px;border:1px solid #dce4d8;border-radius:9px"></div><div class="row"><label>Piel</label><select id="skin"><option value="#f1c7a5">Clara</option><option value="#c98e68">Media</option><option value="#81543e">Oscura</option></select></div><div class="row"><label>Ropa</label><select id="shirt"><option value="#47745d">Verde</option><option value="#547c9b">Azul</option><option value="#bd755e">Terracota</option><option value="#66577f">Violeta</option></select></div>`;}
+  $('collect-btn').onclick=collectNear;$('repair-btn').onclick=repair;$('build-btn').onclick=build;$('eat-btn').onclick=eat;$('work-btn').onclick=work;$('shop-btn').onclick=shop;$('inventory-btn').onclick=inventory;$('character-btn').onclick=customize;
+  // Location selector is available through the travel action.
+  const travel=document.createElement('button');travel.textContent='🧭 Viajar';travel.onclick=()=>{openDialog('🧭 Explorar la ciudad','Elige un lugar para trasladarte. Cada zona tiene personajes, objetos y actividades diferentes.','Viajar',()=>{let v=$('destination').value;state.place=v;closeDialog();log(`Has viajado a ${v}. Explora e interactúa con los habitantes.`);updateHud();});$('dialog-extra').innerHTML='<div class="row"><label>Destino</label><select id="destination">'+locations.map(l=>`<option>${l.name}</option>`).join('')+'</select></div>';};$('below').appendChild(travel);
+})();
+</script>
+</body>
+</html>

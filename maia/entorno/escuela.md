@@ -1,0 +1,1 @@
+Isometric pixel art of a Korean high school building, brick and white concrete facade, Hangul sign reading "한국고등학교", South Korean flag on a flagpole, cherry blossom petals falling, pine trees, green sports field on the right, students in Korean school uniforms walking through the front gate, bright sunny day, blue sky with fluffy clouds, 16-bit RPG style, detailed, vibrant colors

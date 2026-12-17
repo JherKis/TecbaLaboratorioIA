@@ -1,0 +1,1 @@
+Vidas, objetos, naves derrotadas, rango del ejercito, vida dela nave esto sera diferente de las vidas, sera la duracion de la nave.
